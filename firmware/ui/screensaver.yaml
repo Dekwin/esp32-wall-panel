@@ -1,0 +1,176 @@
+time:
+  - platform: sntp
+    id: panel_time
+    timezone: ${timezone}
+    on_time_sync:
+      - script.execute: refresh_clock
+      - script.execute: refresh_energy_ui
+      - script.execute: refresh_climate_ui
+      - script.execute: refresh_security_ui
+      - script.execute: detect_ha_reconnect
+    on_time:
+      - seconds: 0
+        then:
+          - script.execute: refresh_clock
+          - script.execute: refresh_energy_ui
+          - script.execute: refresh_climate_ui
+          - script.execute: refresh_security_ui
+          - script.execute: detect_ha_reconnect
+
+globals:
+  - id: panel_idle_dimmed
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  - id: handle_panel_touch
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(panel_idle_dimmed) || id(smoke_alarm_latched);
+          then:
+            - light.turn_on:
+                id: backlight
+                brightness: !lambda |-
+                  return id(smoke_alarm_latched) ? 1.0f : id(panel_active_brightness);
+                transition_length: 100ms
+            - lambda: id(panel_idle_dimmed) = false;
+      - lambda: lv_display_trigger_activity(nullptr);
+
+  - id: restore_panel_active_brightness
+    mode: restart
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda return id(panel_active_brightness);
+          transition_length: 200ms
+      - lambda: lv_display_trigger_activity(nullptr);
+
+  - id: refresh_clock
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: header_datetime
+          text: !lambda |-
+            auto now = id(panel_time).now();
+            if (!now.is_valid()) return std::string("--.--.---- · --:--");
+            return now.strftime("%d.%m.%Y · %H:%M");
+      - lvgl.label.update:
+          id: screensaver_time
+          text: !lambda |-
+            auto now = id(panel_time).now();
+            if (!now.is_valid()) return std::string("--:--");
+            return now.strftime("%H:%M");
+      - lvgl.label.update:
+          id: screensaver_date
+          text: !lambda |-
+            auto now = id(panel_time).now();
+            if (!now.is_valid()) return std::string("ОЖИДАНИЕ ВРЕМЕНИ");
+            static const char *const weekdays[] = {
+              "ВОСКРЕСЕНЬЕ", "ПОНЕДЕЛЬНИК", "ВТОРНИК", "СРЕДА",
+              "ЧЕТВЕРГ", "ПЯТНИЦА", "СУББОТА"
+            };
+            static const char *const months[] = {
+              "", "ЯНВАРЯ", "ФЕВРАЛЯ", "МАРТА", "АПРЕЛЯ", "МАЯ", "ИЮНЯ",
+              "ИЮЛЯ", "АВГУСТА", "СЕНТЯБРЯ", "ОКТЯБРЯ", "НОЯБРЯ", "ДЕКАБРЯ"
+            };
+            return str_sprintf("%s, %d %s", weekdays[now.day_of_week - 1],
+                               now.day_of_month, months[now.month]);
+
+lvgl:
+  on_idle:
+    - timeout: 5min
+      then:
+        - if:
+            condition:
+              lambda: return !id(smoke_alarm_latched);
+            then:
+              - lambda: id(panel_idle_dimmed) = true;
+              - script.execute: refresh_clock
+              - lvgl.widget.hide:
+                  - help_overlay
+                  - notification_overlay
+                  - notification_clear_confirm
+                  - sensor_history_overlay
+              - lvgl.widget.hide:
+                  - top_status_bar
+                  - bottom_navigation
+              - lvgl.page.show: screensaver_page
+              - light.turn_on:
+                  id: backlight
+                  brightness: 25%
+                  transition_length: 500ms
+    - timeout: 20min
+      then:
+        - if:
+            condition:
+              lambda: return !id(smoke_alarm_latched);
+            then:
+              - lambda: id(panel_idle_dimmed) = true;
+              - light.turn_off:
+                  id: backlight
+                  transition_length: 500ms
+  pages:
+    - id: screensaver_page
+      bg_color: ${color_page_bg}
+      scrollable: false
+      pad_all: 0
+      widgets:
+        - button:
+            x: 0
+            y: 0
+            width: 1024
+            height: 600
+            bg_color: ${color_page_bg}
+            border_width: 0
+            radius: 0
+            shadow_width: 0
+            pad_all: 0
+            widgets:
+              - label:
+                  id: screensaver_time
+                  x: 0
+                  y: 126
+                  width: 1024
+                  text: --:--
+                  text_font: panel_font_104
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: screensaver_date
+                  x: 0
+                  y: 266
+                  width: 1024
+                  text: ОЖИДАНИЕ ВРЕМЕНИ
+                  text_font: panel_font_40
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - obj:
+                  x: 352
+                  y: 336
+                  width: 320
+                  height: 4
+                  bg_color: ${color_accent}
+                  border_width: 0
+                  radius: 2
+              - label:
+                  x: 0
+                  y: 380
+                  width: 1024
+                  text: КОСНИТЕСЬ ДЛЯ ПРОБУЖДЕНИЯ
+                  text_font: panel_font_20
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+            on_click:
+              - light.turn_on:
+                  id: backlight
+                  brightness: !lambda return id(panel_active_brightness);
+                  transition_length: 200ms
+              - lvgl.widget.show:
+                  - top_status_bar
+                  - bottom_navigation
+              - script.execute:
+                  id: navigate_to_page
+                  target: 0

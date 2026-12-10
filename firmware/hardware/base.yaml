@@ -1,0 +1,66 @@
+esp32:
+  variant: ESP32P4
+  flash_size: 16MB
+  cpu_frequency: 360MHz
+  engineering_sample: true
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP_MAIN_TASK_STACK_SIZE: "16384"
+    advanced:
+      execute_from_psram: true
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+esp_ldo:
+  - channel: 3
+    voltage: 2.5V
+
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO23
+    frequency: 20000Hz
+
+light:
+  - platform: monochromatic
+    id: backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+    default_transition_length: 200ms
+    gamma_correct: 1.0
+    initial_state:
+      state: true
+      brightness: 100%
+
+i2c:
+  id: internal_i2c
+  sda: GPIO7
+  scl: GPIO8
+  frequency: 400kHz
+  scan: false
+
+display:
+  - platform: mipi_dsi
+    model: JC1060P470-V2
+    id: panel_display
+    rotation: 0
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: gt911
+    id: panel_touch
+    i2c_id: internal_i2c
+    display: panel_display
+    address: 0x5D
+    reset_pin: GPIO22
+    interrupt_pin: GPIO21
+    on_touch:
+      - script.execute: handle_panel_touch

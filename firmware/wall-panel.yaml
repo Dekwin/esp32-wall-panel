@@ -1,0 +1,67 @@
+substitutions:
+  device_name: wall-panel
+  friendly_name: Wall Panel
+  # Text shown at the top-left corner of every page.
+  panel_title: "МОЙ ДОМ"
+  # Time zone for the clock on the screensaver (IANA name).
+  timezone: Europe/Moscow
+  battery_low_threshold: "20"
+  color_page_bg: "0x080D18"
+  color_surface: "0x111C2D"
+  color_control: "0x17253A"
+  color_border: "0x26364D"
+  color_text_primary: "0xF2F5FA"
+  color_text_secondary: "0x8292A9"
+  color_disabled: "0x52627A"
+  color_accent: "0x36D6B0"
+  color_accent_container: "0x28586A"
+  color_success: "0x7CFF6B"
+  color_warning: "0xFFCA58"
+  color_error: "0xFF5E73"
+  color_destructive_container: "0x4A1D29"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.9.0
+
+external_components:
+  - source: github://esphome/esphome@e61f62e4248c5d179d4c5903278996af6335bee8
+    components:
+      - mipi_dsi
+  - source:
+      type: local
+      path: custom_components
+    components:
+      - event_history
+
+packages:
+  hardware: !include hardware/base.yaml
+  audio_hardware: !include hardware/audio.yaml
+  connectivity: !include connectivity/base.yaml
+
+  energy_entities: !include entities/energy.yaml
+  climate_entities: !include entities/climate.yaml
+  security_entities: !include entities/security.yaml
+  control_entities: !include entities/controls.yaml
+
+  connectivity_state: !include features/connectivity-state.yaml
+  time_utils: !include features/time-utils.yaml
+  smoke_alarm: !include features/smoke-alarm.yaml
+  system_status: !include features/system-status.yaml
+  notifications: !include features/notifications.yaml
+  sensor_history: !include features/sensor-history.yaml
+  settings: !include features/settings.yaml
+  audio: !include features/audio.yaml
+
+  ui_fonts: !include ui/fonts.yaml
+  ui_styles: !include ui/styles.yaml
+  ui_chrome: !include ui/chrome.yaml
+  ui_overlays: !include ui/overlays.yaml
+  ui_home: !include ui/pages/home.yaml
+  ui_energy: !include ui/pages/energy.yaml
+  ui_devices: !include ui/pages/devices.yaml
+  ui_climate: !include ui/pages/climate.yaml
+  ui_security: !include ui/pages/security.yaml
+  ui_system: !include ui/pages/system.yaml
+  screensaver: !include ui/screensaver.yaml

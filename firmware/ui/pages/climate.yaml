@@ -1,0 +1,159 @@
+lvgl:
+  pages:
+    - id: climate_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - obj:
+            x: 28
+            y: 86
+            width: 304
+            height: 210
+            scrollable: false
+            styles: standard_card_style
+            widgets:
+              - label:
+                  text: КОРИДОР, 1 ЭТАЖ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_1_temperature
+                  x: 0
+                  y: 44
+                  width: 145
+                  height: 80
+                  text: --.- °C
+                  text_font: panel_font_40
+                  text_color: ${color_text_primary}
+                  clickable: true
+                  on_click:
+                    - script.execute:
+                        id: open_sensor_history
+                        channel: ${history_corridor_temperature}
+              - label:
+                  x: 0
+                  y: 92
+                  text: ТЕМПЕРАТУРА
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_1_humidity
+                  x: 155
+                  y: 44
+                  width: 115
+                  height: 80
+                  text: -- %
+                  text_font: panel_font_40
+                  text_color: ${color_text_primary}
+                  clickable: true
+                  on_click:
+                    - script.execute:
+                        id: open_sensor_history
+                        channel: ${history_corridor_humidity}
+              - label:
+                  x: 155
+                  y: 92
+                  text: ВЛАЖНОСТЬ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_1_age
+                  x: 0
+                  y: 148
+                  text: "ОБНОВЛЕНИЕ: Н/Д"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+        - obj:
+            x: 350
+            y: 86
+            width: 304
+            height: 210
+            scrollable: false
+            styles: standard_card_style
+            widgets:
+              - label:
+                  text: СПАЛЬНЯ, 2 ЭТАЖ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_2_temperature
+                  x: 0
+                  y: 44
+                  width: 145
+                  height: 80
+                  text: --.- °C
+                  text_font: panel_font_40
+                  text_color: ${color_text_primary}
+                  clickable: true
+                  on_click:
+                    - script.execute:
+                        id: open_sensor_history
+                        channel: ${history_bedroom_temperature}
+              - label:
+                  x: 0
+                  y: 92
+                  text: ТЕМПЕРАТУРА
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_2_humidity
+                  x: 155
+                  y: 44
+                  width: 115
+                  height: 80
+                  text: -- %
+                  text_font: panel_font_40
+                  text_color: ${color_text_primary}
+                  clickable: true
+                  on_click:
+                    - script.execute:
+                        id: open_sensor_history
+                        channel: ${history_bedroom_humidity}
+              - label:
+                  x: 155
+                  y: 92
+                  text: ВЛАЖНОСТЬ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_room_2_age
+                  x: 0
+                  y: 148
+                  text: "ОБНОВЛЕНИЕ: Н/Д"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+        - obj:
+            x: 672
+            y: 86
+            width: 324
+            height: 210
+            scrollable: false
+            styles: standard_card_style
+            widgets:
+              - label:
+                  text: НА УЛИЦЕ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_outdoor_temperature
+                  x: 0
+                  y: 44
+                  width: 160
+                  height: 80
+                  text: --.- °C
+                  text_font: panel_font_40
+                  clickable: true
+                  on_click:
+                    - script.execute:
+                        id: open_sensor_history
+                        channel: ${history_outdoor_temperature}
+              - label:
+                  x: 0
+                  y: 92
+                  text: ТЕМПЕРАТУРА
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: climate_outdoor_age
+                  x: 0
+                  y: 148
+                  text: "ОБНОВЛЕНИЕ: Н/Д"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}

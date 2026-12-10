@@ -1,0 +1,35 @@
+i2s_audio:
+  - id: panel_i2s
+    i2s_lrclk_pin: GPIO10
+    i2s_bclk_pin: GPIO12
+    i2s_mclk_pin: GPIO13
+
+audio_dac:
+  - platform: es8311
+    id: panel_audio_codec
+    i2c_id: internal_i2c
+    address: 0x18
+    sample_rate: 44100
+    bits_per_sample: 16bit
+    use_mclk: true
+    use_microphone: false
+
+output:
+  - platform: gpio
+    id: speaker_amp_enable
+    pin:
+      number: GPIO11
+      inverted: true
+
+speaker:
+  - platform: i2s_audio
+    id: panel_speaker
+    i2s_audio_id: panel_i2s
+    audio_dac: panel_audio_codec
+    dac_type: external
+    i2s_dout_pin: GPIO9
+    channel: stereo
+    sample_rate: 44100
+    bits_per_sample: 16bit
+    buffer_duration: 200ms
+    timeout: 500ms

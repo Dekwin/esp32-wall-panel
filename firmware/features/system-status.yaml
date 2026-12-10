@@ -1,0 +1,226 @@
+substitutions:
+  battery_source_motion: "0"
+  battery_source_door: "1"
+  battery_source_smoke_1: "2"
+  battery_source_smoke_2: "3"
+  battery_source_plant: "4"
+  battery_source_outdoor: "5"
+
+globals:
+  # Fixed source order: motion, door, smoke 1, smoke 2, plant, outdoor.
+  - id: sensor_battery_fresh_mask
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: sensor_battery_values
+    type: std::array<float, 6>
+    restore_value: false
+    initial_value: "std::array<float, 6>{NAN, NAN, NAN, NAN, NAN, NAN}"
+  - id: sensor_battery_previous
+    type: std::array<float, 6>
+    restore_value: false
+    initial_value: "std::array<float, 6>{NAN, NAN, NAN, NAN, NAN, NAN}"
+  - id: sensor_battery_names
+    type: std::array<const char *, 6>
+    restore_value: false
+    initial_value: 'std::array<const char *, 6>{"Движение", "Дверь", "Дым 1", "Дым 2", "Растение", "Улица"}'
+
+sensor:
+  - platform: homeassistant
+    id: motion_battery
+    entity_id: !secret ha_motion_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_motion}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+  - platform: homeassistant
+    id: door_battery
+    entity_id: !secret ha_door_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_door}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+  - platform: homeassistant
+    id: smoke_1_battery
+    entity_id: !secret ha_smoke_1_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_smoke_1}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+  - platform: homeassistant
+    id: smoke_2_battery
+    entity_id: !secret ha_smoke_2_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_smoke_2}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+  - platform: homeassistant
+    id: plant_battery
+    entity_id: !secret ha_plant_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_plant}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+  - platform: homeassistant
+    id: outdoor_battery
+    entity_id: !secret ha_outdoor_battery_entity
+    internal: true
+    on_value:
+      - script.execute:
+          id: ingest_sensor_battery
+          source: ${battery_source_outdoor}
+          value: !lambda return x;
+      - script.execute: refresh_issues
+
+script:
+  - id: mark_system_status_unavailable
+    mode: restart
+    then:
+      - lambda: id(sensor_battery_fresh_mask) = 0;
+      - script.execute: refresh_issues
+
+  - id: ingest_sensor_battery
+    parameters:
+      source: int
+      value: float
+    then:
+      - lambda: |-
+          if (source < 0 || source >= static_cast<int>(id(sensor_battery_values).size())) return;
+          const uint8_t bit = static_cast<uint8_t>(1U << source);
+          const bool fresh = id(panel_api).is_connected_with_state_subscription() && !isnan(value);
+          if (!fresh) {
+            id(sensor_battery_fresh_mask) &= static_cast<uint8_t>(~bit);
+            id(sensor_battery_values)[source] = NAN;
+            return;
+          }
+          id(sensor_battery_fresh_mask) |= bit;
+          id(sensor_battery_values)[source] = value;
+          float &previous = id(sensor_battery_previous)[source];
+          if (!isnan(previous) && previous >= ${battery_low_threshold}.0f &&
+              value < ${battery_low_threshold}.0f && id(notify_sensor_batteries)) {
+            id(add_notification).execute(
+                std::string(id(sensor_battery_names)[source]) +
+                    ": батарея ниже ${battery_low_threshold}%", false);
+          }
+          previous = value;
+
+  - id: refresh_issues
+    mode: restart
+    then:
+      - lambda: |-
+          const bool smoke_active = id(smoke_alarm_latched) ||
+              (id(smoke_1_availability) == 1 && id(smoke_1_level)) ||
+              (id(smoke_2_availability) == 1 && id(smoke_2_level));
+          const bool smoke_unavailable =
+              id(smoke_1_availability) == 2 || id(smoke_2_availability) == 2;
+          const bool smoke_pending =
+              id(smoke_1_availability) == 0 || id(smoke_2_availability) == 0;
+          int low_battery_count = 0;
+          int missing_battery_count = 0;
+          int first_low_battery = -1;
+          int first_missing_battery = -1;
+          for (size_t i = 0; i < id(sensor_battery_values).size(); ++i) {
+            const uint8_t bit = static_cast<uint8_t>(1U << i);
+            const bool fresh = (id(sensor_battery_fresh_mask) & bit) != 0 &&
+                !isnan(id(sensor_battery_values)[i]);
+            if (fresh && id(sensor_battery_values)[i] < ${battery_low_threshold}.0f) {
+              if (first_low_battery < 0) first_low_battery = static_cast<int>(i);
+              ++low_battery_count;
+            } else if (!fresh) {
+              if (first_missing_battery < 0) first_missing_battery = static_cast<int>(i);
+              ++missing_battery_count;
+            }
+          }
+
+          std::string home_title;
+          std::string home_detail;
+          std::string system_title;
+          std::string system_detail;
+          lv_color_t home_color;
+          lv_color_t system_color;
+          if (smoke_active) {
+            home_title = "ТРЕВОГА: ДЫМ";
+            home_detail = "Проверьте датчики дыма";
+            system_title = "ТРЕВОГА: ДЫМ";
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_error});
+          } else if (!id(ha_available)) {
+            home_title = "НЕТ СВЯЗИ";
+            home_detail = "Home Assistant недоступен";
+            system_title = "HOME ASSISTANT\nНЕДОСТУПЕН";
+            system_detail = "Нет актуальных данных";
+            home_color = system_color = lv_color_hex(${color_error});
+          } else if (smoke_unavailable) {
+            home_title = "ДАТЧИК НЕДОСТУПЕН";
+            home_detail = "Датчик дыма недоступен";
+            system_title = "ДАТЧИК ДЫМА\nНЕДОСТУПЕН";
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_warning});
+          } else if (id(ha_degraded)) {
+            home_title = "НЕ ВСЕ ДАННЫЕ";
+            home_detail = "Часть сущностей HA недоступна";
+            system_title = "HOME ASSISTANT\nНЕ ВСЕ ДАННЫЕ";
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_warning});
+          } else if (smoke_pending) {
+            home_title = "ПОДКЛЮЧЕНИЕ";
+            home_detail = "Ожидание Home Assistant";
+            system_title = "HOME ASSISTANT\nОЖИДАНИЕ";
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_warning});
+          } else if (low_battery_count > 0) {
+            home_title = "НИЗКИЙ ЗАРЯД";
+            home_detail = str_sprintf("%s: %.0f%%", id(sensor_battery_names)[first_low_battery],
+                                      id(sensor_battery_values)[first_low_battery]);
+            if (low_battery_count > 1) home_detail += str_sprintf(" · ещё %d", low_battery_count - 1);
+            system_title = home_title;
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_warning});
+          } else if (missing_battery_count > 0) {
+            home_title = "НЕТ ДАННЫХ";
+            home_detail = id(sensor_battery_names)[first_missing_battery];
+            if (missing_battery_count > 1) home_detail += str_sprintf(" · ещё %d", missing_battery_count - 1);
+            system_title = "БАТАРЕИ\nНЕТ ДАННЫХ";
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_warning});
+          } else {
+            home_title = "ВСЁ В ПОРЯДКЕ";
+            home_detail = "Дыма нет · заряд не ниже ${battery_low_threshold}%";
+            system_title = home_title;
+            system_detail = home_detail;
+            home_color = system_color = lv_color_hex(${color_success});
+            if (id(security_door_availability) == 1 && id(security_door_level)) {
+              home_title = "ДВЕРЬ ОТКРЫТА";
+              home_detail = "Дыма нет · заряд не ниже ${battery_low_threshold}%";
+              home_color = lv_color_hex(${color_warning});
+            }
+          }
+
+          lv_label_set_text(id(home_issue_title), home_title.c_str());
+          lv_label_set_text(id(home_issue_detail), home_detail.c_str());
+          lv_label_set_text(id(system_issue_title), system_title.c_str());
+          lv_label_set_text(id(system_issue_detail), system_detail.c_str());
+          lv_obj_set_style_text_color(id(home_issue_title), home_color, LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(home_issue_detail), lv_color_hex(${color_text_secondary}), LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(system_issue_title), system_color, LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(system_issue_detail), lv_color_hex(${color_text_secondary}), LV_PART_MAIN);

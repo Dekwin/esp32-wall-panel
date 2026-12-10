@@ -1,0 +1,250 @@
+lvgl:
+  pages:
+    - id: energy_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - obj:
+            x: 28
+            y: 86
+            width: 968
+            height: 190
+            bg_color: ${color_surface}
+            border_width: 0
+            radius: 18
+            pad_all: 20
+            scrollable: false
+            widgets:
+              - label:
+                  x: 10
+                  y: 10
+                  width: 200
+                  text: МОЩНОСТЬ PV
+                  text_font: panel_font_24
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_pv_power
+                  x: 10
+                  y: 50
+                  width: 200
+                  text: -- Вт
+                  text_font: panel_font_36
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  x: 246
+                  y: 4
+                  width: 200
+                  text: |-
+                    ПОТРЕБЛЕНИЕ
+                    ДОМА
+                  text_font: panel_font_16
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_home_power
+                  x: 246
+                  y: 50
+                  width: 200
+                  text: -- Вт
+                  text_font: panel_font_36
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_home_voltage
+                  x: 246
+                  y: 100
+                  width: 200
+                  text: "ВЫХОД: -- В"
+                  text_font: panel_font_24
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - label:
+                  id: energy_grid_direction
+                  x: 482
+                  y: 10
+                  width: 200
+                  text: СЕТЬ
+                  text_font: panel_font_20
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_grid_power
+                  x: 482
+                  y: 50
+                  width: 200
+                  text: -- Вт
+                  text_font: panel_font_36
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_grid_voltage
+                  x: 482
+                  y: 100
+                  width: 200
+                  text: "ВХОД: -- В"
+                  text_font: panel_font_24
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - label:
+                  id: energy_battery_direction
+                  x: 718
+                  y: 10
+                  width: 200
+                  text: АККУМУЛЯТОР
+                  text_font: panel_font_20
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_battery_power
+                  x: 718
+                  y: 50
+                  width: 200
+                  text: -- Вт
+                  text_font: panel_font_36
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  id: energy_last_update
+                  x: 10
+                  y: 132
+                  width: 430
+                  text: "ОБНОВЛЕНИЕ: НЕТ ДАННЫХ"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: LEFT
+        - button:
+            x: 942
+            y: 230
+            width: 46
+            height: 46
+            styles: help_button_style
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "?"
+                  text_font: panel_font_24
+            on_click:
+              - lvgl.label.update:
+                  id: help_title
+                  text: ЭНЕРГИЯ
+              - lvgl.label.update:
+                  id: help_body
+                  text: 'PV - солнечные панели. Вт - текущая мощность, кВт·ч - энергия за день. Доля солнца показывает часть PV в сумме выработки PV и импорта из сети за сегодня. "Импорт из сети" означает потребление городской сети, "экспорт в сеть" - отдачу. Статус сообщает только о наличии городской сети.'
+              - lvgl.widget.show: help_overlay
+        - obj:
+            x: 28
+            y: 304
+            width: 270
+            height: 122
+            styles: compact_card_style
+            widgets:
+              - label:
+                  text: ЗАРЯД АККУМУЛЯТОРА
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: energy_battery_soc
+                  x: 0
+                  y: 42
+                  text: -- %
+                  text_font: panel_font_36
+                  text_color: ${color_text_primary}
+              - label:
+                  id: energy_battery_soc_voltage
+                  x: 112
+                  y: 54
+                  width: 122
+                  text: "-- В"
+                  text_font: panel_font_24
+                  text_color: ${color_text_secondary}
+                  text_align: RIGHT
+        - obj:
+            x: 316
+            y: 304
+            width: 410
+            height: 122
+            styles: compact_card_style
+            widgets:
+              - label:
+                  x: 0
+                  y: 0
+                  width: 112
+                  text: PV ЗА ДЕНЬ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - label:
+                  id: energy_today_pv
+                  x: 0
+                  y: 38
+                  width: 112
+                  text: -- кВт·ч
+                  text_font: panel_font_24
+                  text_color: ${color_accent}
+                  text_align: CENTER
+              - label:
+                  x: 129
+                  y: 0
+                  width: 112
+                  text: ИЗ СЕТИ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - label:
+                  id: energy_today_grid_import
+                  x: 129
+                  y: 38
+                  width: 112
+                  text: -- кВт·ч
+                  text_font: panel_font_24
+                  text_color: ${color_text_primary}
+                  text_align: CENTER
+              - label:
+                  x: 258
+                  y: 0
+                  width: 116
+                  text: ДОЛЯ СОЛНЦА
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: CENTER
+              - label:
+                  id: energy_today_solar_share
+                  x: 258
+                  y: 34
+                  width: 116
+                  text: -- %
+                  text_font: panel_font_28
+                  text_color: ${color_accent}
+                  text_align: CENTER
+        - obj:
+            x: 744
+            y: 304
+            width: 252
+            height: 122
+            styles: compact_card_style
+            on_click:
+              - script.execute:
+                  id: open_sensor_history
+                  channel: ${history_grid}
+            widgets:
+              - label:
+                  text: ГОРОДСКАЯ СЕТЬ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: energy_grid_status_icon
+                  x: 0
+                  y: 42
+                  width: 36
+                  text: "\U0000E5D3"
+                  text_font: panel_icon_28
+                  text_color: ${color_warning}
+                  text_align: CENTER
+              - label:
+                  id: energy_grid_status
+                  x: 44
+                  y: 42
+                  width: 172
+                  text: НЕТ ДАННЫХ
+                  text_font: panel_font_24
+                  text_color: ${color_warning}

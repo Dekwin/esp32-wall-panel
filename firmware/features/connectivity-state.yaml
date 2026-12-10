@@ -1,0 +1,308 @@
+substitutions:
+  # Critical source checklist: binding, source, bit, expected mask, reset/refresh,
+  # then runtime-test boot, disconnect and reconnect snapshot behavior.
+  ha_bit_door: "0x01"
+  ha_bit_motion_1: "0x02"
+  ha_bit_motion_2: "0x04"
+  ha_bit_motion_3: "0x08"
+  ha_bit_deye_grid: "0x10"
+  ha_bit_smoke_1: "0x20"
+  ha_bit_smoke_2: "0x40"
+  ha_critical_expected_mask: "(${ha_bit_door} | ${ha_bit_motion_1} | ${ha_bit_motion_2} | ${ha_bit_motion_3} | ${ha_bit_deye_grid} | ${ha_bit_smoke_1} | ${ha_bit_smoke_2})"
+
+globals:
+  - id: ha_available
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: ha_syncing
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: ha_degraded
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: ha_critical_seen_mask
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: ha_disconnect_pending
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: ha_seen
+    type: bool
+    restore_value: false
+    initial_value: "false"
+script:
+  - id: detect_ha_subscription
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            api.connected:
+              state_subscription_only: true
+          timeout: 5s
+      - script.execute: detect_ha_reconnect
+
+  - id: detect_ha_reconnect
+    mode: restart
+    then:
+      - if:
+          condition:
+            api.connected:
+              state_subscription_only: true
+          then:
+            - script.execute: sync_ha_availability
+
+  - id: confirm_ha_disconnected
+    mode: restart
+    then:
+      - delay: 3s
+      - if:
+          condition:
+            lambda: return id(ha_disconnect_pending) && !id(ha_available);
+          then:
+            - logger.log:
+                level: WARN
+                tag: panel.lifecycle
+                format: Home Assistant outage confirmed
+            - if:
+                condition:
+                  lambda: return id(notify_system_failures);
+                then:
+                  - script.execute:
+                      id: add_notification
+                      message: Home Assistant недоступен
+                      is_smoke: false
+            - lambda: id(ha_disconnect_pending) = false;
+      - script.execute: sync_ha_availability
+
+  - id: handle_ha_subscription_loss
+    mode: restart
+    then:
+      - if:
+          condition:
+            not:
+              api.connected:
+                state_subscription_only: true
+          then:
+            - if:
+                condition:
+                  lambda: return id(ha_available) || id(ha_syncing);
+                then:
+                  - lambda: id(ha_disconnect_pending) = id(ha_disconnect_pending) || id(ha_available);
+                  - script.execute: mark_ha_disconnected
+                  - script.execute: begin_ha_sync
+            - script.execute: confirm_ha_disconnected
+
+  - id: sync_ha_availability
+    mode: restart
+    then:
+      - if:
+          condition:
+            api.connected:
+              state_subscription_only: true
+          then:
+            - if:
+                condition:
+                  lambda: return !id(ha_available) && !id(ha_syncing);
+                then:
+                  - script.execute: begin_ha_sync
+          else:
+            - if:
+                condition:
+                  lambda: return id(ha_available) || id(ha_syncing);
+                then:
+                  - if:
+                      condition:
+                        lambda: return id(ha_disconnect_pending) && id(notify_system_failures);
+                      then:
+                        - script.execute:
+                            id: add_notification
+                            message: Home Assistant недоступен
+                            is_smoke: false
+                  - lambda: |-
+                      id(ha_available) = false;
+                      id(ha_syncing) = false;
+                      id(ha_degraded) = false;
+                      id(ha_critical_seen_mask) = 0;
+                      id(ha_disconnect_pending) = false;
+                  - script.execute: refresh_connection_status
+                  - script.execute: mark_ha_disconnected
+  - id: begin_ha_sync
+    mode: restart
+    then:
+      - lambda: |-
+          id(ha_available) = false;
+          id(ha_syncing) = true;
+          id(ha_degraded) = false;
+          id(ha_critical_seen_mask) = 0;
+      - logger.log:
+          level: INFO
+          tag: panel.lifecycle
+          format: Home Assistant state sync started
+      - script.execute: refresh_connection_status
+      - script.execute: expire_ha_sync
+
+  - id: expire_ha_sync
+    mode: restart
+    then:
+      - delay: 15s
+      - if:
+          condition:
+            lambda: |-
+              return id(ha_syncing) && id(panel_api).is_connected_with_state_subscription();
+          then:
+            - lambda: |-
+                constexpr uint8_t HA_CRITICAL_EXPECTED_MASK = ${ha_critical_expected_mask};
+                const uint8_t missing = HA_CRITICAL_EXPECTED_MASK &
+                    static_cast<uint8_t>(~id(ha_critical_seen_mask));
+                id(ha_syncing) = false;
+                id(ha_available) = true;
+                id(ha_degraded) = true;
+                id(ha_seen) = true;
+                id(ha_disconnect_pending) = false;
+                if (id(security_door_availability) == 0) id(security_door_availability) = 2;
+                if (id(security_motion_1_availability) == 0) id(security_motion_1_availability) = 2;
+                if (id(security_motion_2_availability) == 0) id(security_motion_2_availability) = 2;
+                if (id(security_motion_3_availability) == 0) id(security_motion_3_availability) = 2;
+                if (id(deye_grid_availability) == 0) id(deye_grid_availability) = 2;
+                if (id(smoke_1_availability) == 0) id(smoke_1_availability) = 2;
+                if (id(smoke_2_availability) == 0) id(smoke_2_availability) = 2;
+                ESP_LOGW("panel.lifecycle", "Home Assistant snapshot incomplete; missing mask: 0x%02X", missing);
+            - script.execute: refresh_ha_domains
+
+  - id: finish_ha_sync
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              constexpr uint8_t HA_CRITICAL_EXPECTED_MASK = ${ha_critical_expected_mask};
+              return (id(ha_syncing) || id(ha_degraded)) &&
+                     id(ha_critical_seen_mask) == HA_CRITICAL_EXPECTED_MASK &&
+                     id(panel_api).is_connected_with_state_subscription();
+          then:
+            - lambda: |-
+                const bool reconnect = id(ha_seen);
+                id(ha_syncing) = false;
+                id(ha_available) = true;
+                id(ha_degraded) = false;
+                id(ha_seen) = true;
+                id(ha_disconnect_pending) = false;
+                ESP_LOGI("panel.lifecycle", reconnect
+                    ? "Home Assistant state subscription restored"
+                    : "Home Assistant state sync complete");
+            - script.stop: expire_ha_sync
+            - script.execute: refresh_ha_domains
+
+  - id: refresh_ha_domains
+    mode: restart
+    then:
+      - script.execute: refresh_connection_status
+      - script.execute: refresh_climate_ui
+      - script.execute: refresh_energy_ui
+      - script.execute: refresh_controls_ui
+      - script.execute: refresh_security_ui
+      - script.execute: refresh_issues
+      - script.execute: refresh_deye_notification_state
+
+  - id: mark_ha_critical_seen
+    mode: queued
+    max_runs: 20
+    parameters:
+      source_bit: int
+    then:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          constexpr uint8_t HA_CRITICAL_EXPECTED_MASK = ${ha_critical_expected_mask};
+          const uint8_t bit = static_cast<uint8_t>(source_bit);
+          if (bit == 0 || (bit & static_cast<uint8_t>(bit - 1)) != 0 ||
+              (bit & HA_CRITICAL_EXPECTED_MASK) == 0) {
+            ESP_LOGE("panel.lifecycle", "Invalid critical bit: 0x%02X", source_bit);
+            return;
+          }
+          id(ha_critical_seen_mask) |= bit;
+          id(finish_ha_sync).execute();
+  - id: refresh_connection_status
+    mode: restart
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - if:
+                condition:
+                  lambda: return id(ha_available);
+                then:
+                  - if:
+                      condition:
+                        lambda: return id(ha_degraded);
+                      then:
+                        - lvgl.label.update:
+                            id: connection_icon
+                            text: "\U0000E5D3"
+                            text_color: ${color_warning}
+                        - lvgl.label.update:
+                            id: connection_status
+                            text: HOME ASSISTANT · НЕ ВСЕ ДАННЫЕ
+                            text_color: ${color_warning}
+                      else:
+                        - lvgl.label.update:
+                            id: connection_icon
+                            text: "\U0000E5CA"
+                            text_color: ${color_success}
+                        - lvgl.label.update:
+                            id: connection_status
+                            text: ПОДКЛЮЧЕНО К HOME ASSISTANT
+                            text_color: ${color_success}
+                else:
+                  - if:
+                      condition:
+                        lambda: return id(ha_seen);
+                      then:
+                        - lvgl.label.update:
+                            id: connection_icon
+                            text: "\U0000E5CD"
+                            text_color: ${color_error}
+                        - lvgl.label.update:
+                            id: connection_status
+                            text: HOME ASSISTANT НЕДОСТУПЕН
+                            text_color: ${color_error}
+                      else:
+                        - lvgl.label.update:
+                            id: connection_icon
+                            text: "\U0000E5D3"
+                            text_color: ${color_warning}
+                        - lvgl.label.update:
+                            id: connection_status
+                            text: WI-FI ЕСТЬ · ПОДКЛЮЧЕНИЕ К HA
+                            text_color: ${color_warning}
+          else:
+            - lvgl.label.update:
+                id: connection_icon
+                text: "\U0000E5CD"
+                text_color: ${color_error}
+            - lvgl.label.update:
+                id: connection_status
+                text: WI-FI НЕ ПОДКЛЮЧЕН
+                text_color: ${color_error}
+  - id: mark_ha_disconnected
+    mode: restart
+    then:
+      - lambda: |-
+          id(ha_available) = false;
+          id(ha_syncing) = false;
+          id(ha_degraded) = false;
+          id(ha_critical_seen_mask) = 0;
+      - script.stop: expire_ha_sync
+      - script.execute: refresh_connection_status
+      - script.execute: mark_climate_unavailable
+      - script.execute: mark_energy_unavailable
+      - script.execute: mark_controls_unavailable
+      - script.execute: mark_security_unavailable
+      - script.execute: mark_system_status_unavailable
+      - script.execute: mark_smoke_unavailable

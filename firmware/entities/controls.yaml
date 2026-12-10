@@ -1,0 +1,382 @@
+substitutions:
+  control_bit_reserve_protection: "0x20"
+  control_bit_reserve_notifications: "0x40"
+
+globals:
+  - id: controls_fresh_mask
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+
+text_sensor:
+  - platform: homeassistant
+    id: stair_light_state
+    entity_id: !secret ha_stair_light_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+          if (id(panel_api).is_connected_with_state_subscription()) {
+            id(controls_fresh_mask) |= STAIR_LIGHT_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~STAIR_LIGHT_FRESH);
+          }
+      - script.execute: refresh_controls_ui
+
+  - platform: homeassistant
+    id: hall_light_state
+    entity_id: !secret ha_hall_light_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t HALL_LIGHT_FRESH = 1U << 1;
+          if (id(panel_api).is_connected_with_state_subscription()) {
+            id(controls_fresh_mask) |= HALL_LIGHT_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~HALL_LIGHT_FRESH);
+          }
+      - script.execute: refresh_controls_ui
+
+  - platform: homeassistant
+    id: extractor_state
+    entity_id: !secret ha_extractor_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+          if (id(panel_api).is_connected_with_state_subscription()) {
+            id(controls_fresh_mask) |= EXTRACTOR_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~EXTRACTOR_FRESH);
+          }
+      - script.execute: refresh_controls_ui
+
+  - platform: homeassistant
+    id: boiler_relay_state
+    entity_id: !secret ha_boiler_relay_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+          if (id(panel_api).is_connected_with_state_subscription()) {
+            id(controls_fresh_mask) |= BOILER_RELAY_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~BOILER_RELAY_FRESH);
+          }
+      - script.execute: refresh_controls_ui
+
+  - platform: homeassistant
+    id: boiler_reserve_protection_state
+    entity_id: !secret ha_boiler_reserve_protection_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t RESERVE_PROTECTION_FRESH = ${control_bit_reserve_protection};
+          if (id(panel_api).is_connected_with_state_subscription() && (x == "on" || x == "off")) {
+            id(controls_fresh_mask) |= RESERVE_PROTECTION_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~RESERVE_PROTECTION_FRESH);
+          }
+      - script.execute: refresh_settings_ui
+
+  - platform: homeassistant
+    id: boiler_reserve_notifications_state
+    entity_id: !secret ha_boiler_reserve_notifications_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t RESERVE_NOTIFICATIONS_FRESH = ${control_bit_reserve_notifications};
+          if (id(panel_api).is_connected_with_state_subscription() && (x == "on" || x == "off")) {
+            id(controls_fresh_mask) |= RESERVE_NOTIFICATIONS_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~RESERVE_NOTIFICATIONS_FRESH);
+          }
+      - script.execute: refresh_settings_ui
+
+sensor:
+  - platform: homeassistant
+    id: boiler_relay_power
+    entity_id: !secret ha_boiler_power_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          constexpr uint8_t BOILER_POWER_FRESH = 1U << 4;
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(controls_fresh_mask) |= BOILER_POWER_FRESH;
+          } else {
+            id(controls_fresh_mask) &= static_cast<uint8_t>(~BOILER_POWER_FRESH);
+          }
+      - script.execute: refresh_controls_ui
+
+script:
+  - id: mark_controls_unavailable
+    mode: restart
+    then:
+      - lambda: |-
+          id(controls_fresh_mask) = 0;
+      - script.execute: refresh_controls_ui
+      - script.execute: refresh_settings_ui
+
+  - id: refresh_controls_ui
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: home_stair_light_state
+          text_color: !lambda |-
+            constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+            const std::string &state = id(stair_light_state).state;
+            if (!(id(controls_fresh_mask) & STAIR_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+            const std::string &state = id(stair_light_state).state;
+            if (!(id(controls_fresh_mask) & STAIR_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return std::string("ПОДСВЕТКА ЛЕСТНИЦЫ\nНЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ\nПОДСВЕТКУ ЛЕСТНИЦЫ")
+                                 : std::string("ВКЛЮЧИТЬ\nПОДСВЕТКУ ЛЕСТНИЦЫ");
+      - lvgl.label.update:
+          id: devices_stair_light_state
+          text_color: !lambda |-
+            constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+            const std::string &state = id(stair_light_state).state;
+            if (!(id(controls_fresh_mask) & STAIR_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+            const std::string &state = id(stair_light_state).state;
+            if (!(id(controls_fresh_mask) & STAIR_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return std::string("ПОДСВЕТКА ЛЕСТНИЦЫ\nНЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ\nПОДСВЕТКУ ЛЕСТНИЦЫ")
+                                 : std::string("ВКЛЮЧИТЬ\nПОДСВЕТКУ ЛЕСТНИЦЫ");
+      - lvgl.widget.update:
+          id:
+            - home_stair_button
+            - devices_stair_button
+          state:
+            checked: !lambda |-
+              constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+              return (id(controls_fresh_mask) & STAIR_LIGHT_FRESH) && id(stair_light_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t STAIR_LIGHT_FRESH = 1U << 0;
+              const std::string &state = id(stair_light_state).state;
+              return !(id(controls_fresh_mask) & STAIR_LIGHT_FRESH) || (state != "on" && state != "off");
+
+      - lvgl.label.update:
+          id: devices_hall_light_state
+          text_color: !lambda |-
+            constexpr uint8_t HALL_LIGHT_FRESH = 1U << 1;
+            const std::string &state = id(hall_light_state).state;
+            if (!(id(controls_fresh_mask) & HALL_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t HALL_LIGHT_FRESH = 1U << 1;
+            const std::string &state = id(hall_light_state).state;
+            if (!(id(controls_fresh_mask) & HALL_LIGHT_FRESH) || (state != "on" && state != "off")) {
+              return std::string("СВЕТ В ЗАЛЕ\nНЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ\nСВЕТ В ЗАЛЕ")
+                                 : std::string("ВКЛЮЧИТЬ\nСВЕТ В ЗАЛЕ");
+      - lvgl.widget.update:
+          id: devices_hall_button
+          state:
+            checked: !lambda |-
+              constexpr uint8_t HALL_LIGHT_FRESH = 1U << 1;
+              return (id(controls_fresh_mask) & HALL_LIGHT_FRESH) && id(hall_light_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t HALL_LIGHT_FRESH = 1U << 1;
+              const std::string &state = id(hall_light_state).state;
+              return !(id(controls_fresh_mask) & HALL_LIGHT_FRESH) || (state != "on" && state != "off");
+
+      - lvgl.label.update:
+          id: home_extractor_state
+          text_color: !lambda |-
+            constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+            const std::string &state = id(extractor_state).state;
+            if (!(id(controls_fresh_mask) & EXTRACTOR_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+            const std::string &state = id(extractor_state).state;
+            if (!(id(controls_fresh_mask) & EXTRACTOR_FRESH) || (state != "on" && state != "off")) {
+              return std::string("ВЫТЯЖКА\nНЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ\nВЫТЯЖКУ") : std::string("ВКЛЮЧИТЬ\nВЫТЯЖКУ");
+      - lvgl.label.update:
+          id: devices_extractor_state
+          text_color: !lambda |-
+            constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+            const std::string &state = id(extractor_state).state;
+            if (!(id(controls_fresh_mask) & EXTRACTOR_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+            const std::string &state = id(extractor_state).state;
+            if (!(id(controls_fresh_mask) & EXTRACTOR_FRESH) || (state != "on" && state != "off")) {
+              return std::string("ВЫТЯЖКА\nНЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ\nВЫТЯЖКУ") : std::string("ВКЛЮЧИТЬ\nВЫТЯЖКУ");
+      - lvgl.widget.update:
+          id:
+            - home_extractor_button
+            - devices_extractor_button
+          state:
+            checked: !lambda |-
+              constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+              return (id(controls_fresh_mask) & EXTRACTOR_FRESH) && id(extractor_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t EXTRACTOR_FRESH = 1U << 2;
+              const std::string &state = id(extractor_state).state;
+              return !(id(controls_fresh_mask) & EXTRACTOR_FRESH) || (state != "on" && state != "off");
+
+      - lvgl.label.update:
+          id: devices_boiler_relay_state
+          text_color: !lambda |-
+            constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+            const std::string &state = id(boiler_relay_state).state;
+            if (!(id(controls_fresh_mask) & BOILER_RELAY_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+            const std::string &state = id(boiler_relay_state).state;
+            if (!(id(controls_fresh_mask) & BOILER_RELAY_FRESH) || (state != "on" && state != "off")) {
+              return std::string("НЕТ ДАННЫХ");
+            }
+            return state == "on" ? std::string("ВЫКЛЮЧИТЬ") : std::string("ВКЛЮЧИТЬ");
+      - lvgl.label.update:
+          id: home_boiler_relay_state
+          text_color: !lambda |-
+            constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+            const std::string &state = id(boiler_relay_state).state;
+            if (!(id(controls_fresh_mask) & BOILER_RELAY_FRESH) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+            constexpr uint8_t BOILER_POWER_FRESH = 1U << 4;
+            const std::string &state = id(boiler_relay_state).state;
+            if (!(id(controls_fresh_mask) & BOILER_RELAY_FRESH) || (state != "on" && state != "off")) {
+              return std::string("БОЙЛЕР\nНЕТ ДАННЫХ");
+            }
+            std::string text = state == "on" ? "ВЫКЛЮЧИТЬ БОЙЛЕР" : "ВКЛЮЧИТЬ БОЙЛЕР";
+            if (!(id(controls_fresh_mask) & BOILER_POWER_FRESH)) return text + "\nМОЩНОСТЬ --";
+            const float power = std::max(0.0f, id(boiler_relay_power).state);
+            return text + (power >= 1000.0f ? str_sprintf("\n%.2f кВт", power / 1000.0f)
+                                            : str_sprintf("\n%.0f Вт", power));
+      - lvgl.label.update:
+          id: devices_boiler_power
+          text_color: !lambda |-
+            constexpr uint8_t BOILER_POWER_FRESH = 1U << 4;
+            if (!(id(controls_fresh_mask) & BOILER_POWER_FRESH)) return lv_color_hex(${color_warning});
+            return id(boiler_relay_power).state > 5.0f ? lv_color_hex(${color_accent})
+                                                       : lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            constexpr uint8_t BOILER_POWER_FRESH = 1U << 4;
+            if (!(id(controls_fresh_mask) & BOILER_POWER_FRESH)) return std::string("-- Вт");
+            const float power = std::max(0.0f, id(boiler_relay_power).state);
+            return power >= 1000.0f ? str_sprintf("%.2f кВт", power / 1000.0f)
+                                    : str_sprintf("%.0f Вт", power);
+      - lvgl.widget.update:
+          id:
+            - devices_boiler_relay_button
+            - home_boiler_relay_button
+          state:
+            checked: !lambda |-
+              constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+              return (id(controls_fresh_mask) & BOILER_RELAY_FRESH) && id(boiler_relay_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t BOILER_RELAY_FRESH = 1U << 3;
+              const std::string &state = id(boiler_relay_state).state;
+              return !(id(controls_fresh_mask) & BOILER_RELAY_FRESH) || (state != "on" && state != "off");
+
+  - id: toggle_stair_light
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: light.toggle
+                data:
+                  entity_id: !secret ha_stair_light_entity
+
+  - id: toggle_hall_light
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: switch.toggle
+                data:
+                  entity_id: !secret ha_hall_light_entity
+
+  - id: toggle_extractor
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: switch.toggle
+                data:
+                  entity_id: !secret ha_extractor_entity
+
+  - id: toggle_boiler_relay
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: switch.toggle
+                data:
+                  entity_id: !secret ha_boiler_relay_entity
+
+  - id: toggle_boiler_reserve_protection
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: input_boolean.toggle
+                data:
+                  entity_id: !secret ha_boiler_reserve_protection_entity
+
+  - id: toggle_boiler_reserve_notifications
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - homeassistant.action:
+                action: input_boolean.toggle
+                data:
+                  entity_id: !secret ha_boiler_reserve_notifications_entity

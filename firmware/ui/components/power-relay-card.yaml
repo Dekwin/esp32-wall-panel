@@ -1,0 +1,48 @@
+obj:
+  x: ${x}
+  y: ${y}
+  width: ${width}
+  height: 150
+  styles: standard_card_style
+  scrollable: false
+  widgets:
+    - label:
+        text: ${title}
+        text_font: panel_font_20
+        text_color: ${color_text_secondary}
+    - label:
+        id: ${power_id}
+        x: 0
+        y: 38
+        width: ${power_width}
+        text: -- Вт
+        text_font: panel_font_36
+        text_color: ${color_warning}
+    - label:
+        x: 0
+        y: 84
+        text: ТЕКУЩАЯ МОЩНОСТЬ
+        text_font: panel_font_16
+        text_color: ${color_text_secondary}
+    - button:
+        id: ${button_id}
+        x: ${button_x}
+        y: 18
+        width: ${button_width}
+        height: 82
+        styles: control_button_style
+        state:
+          disabled: true
+        checked:
+          bg_color: ${color_control}
+          border_color: ${color_success}
+          border_width: 3
+        widgets:
+          - label:
+              id: ${state_id}
+              align: CENTER
+              text: НЕТ ДАННЫХ
+              text_font: panel_font_24
+              text_color: ${color_warning}
+        on_click:
+          - script.execute: ${toggle_script}

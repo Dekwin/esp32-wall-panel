@@ -1,0 +1,109 @@
+globals:
+  - id: panel_active_brightness
+    type: float
+    restore_value: true
+    initial_value: "0.8"
+  - id: smoke_alarm_volume
+    type: float
+    restore_value: true
+    initial_value: "0.7"
+  - id: click_sound_enabled
+    type: bool
+    restore_value: true
+    initial_value: "true"
+  - id: smoke_sound_muted
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: notify_sensor_batteries
+    type: bool
+    restore_value: true
+    initial_value: "true"
+  - id: notify_system_failures
+    type: bool
+    restore_value: true
+    initial_value: "true"
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - delay: 1s
+        - script.execute: refresh_settings_ui
+        - light.turn_on:
+            id: backlight
+            brightness: !lambda return id(panel_active_brightness);
+            transition_length: 200ms
+        - logger.log:
+            level: INFO
+            tag: panel.lifecycle
+            format: Boot initialization complete
+
+script:
+  - id: refresh_settings_ui
+    mode: restart
+    then:
+      - lvgl.slider.update:
+          id: system_brightness_slider
+          value: !lambda return static_cast<int>(id(panel_active_brightness) * 100.0f + 0.5f);
+      - lvgl.widget.update:
+          id: system_brightness_slider
+          state:
+            disabled: !lambda return id(smoke_alarm_latched);
+      - lvgl.label.update:
+          id: system_brightness_value
+          text: !lambda return str_sprintf("%.0f %%", id(panel_active_brightness) * 100.0f);
+      - lvgl.slider.update:
+          id: system_alarm_volume_slider
+          value: !lambda return static_cast<int>(id(smoke_alarm_volume) * 100.0f + 0.5f);
+      - lvgl.label.update:
+          id: system_alarm_volume_value
+          text: !lambda return str_sprintf("%.0f %%", id(smoke_alarm_volume) * 100.0f);
+      - lvgl.widget.update:
+          id: system_click_sound_switch
+          state:
+            checked: !lambda return id(click_sound_enabled);
+      - lvgl.widget.update:
+          id: system_smoke_mute_switch
+          state:
+            checked: !lambda return id(smoke_sound_muted);
+      - lvgl.label.update:
+          id: system_smoke_mute_warning
+          text: !lambda |-
+            return id(smoke_sound_muted)
+                ? std::string("КРИТИЧЕСКИЙ ЗВУК ДЫМА ОТКЛЮЧЕН")
+                : std::string("Визуальная тревога всегда активна");
+          text_color: !lambda |-
+            return id(smoke_sound_muted) ? lv_color_hex(${color_error}) : lv_color_hex(${color_text_secondary});
+      - lvgl.widget.update:
+          id: system_notify_deye_switch
+          state:
+            checked: !lambda |-
+              constexpr uint8_t RESERVE_NOTIFICATIONS_FRESH = ${control_bit_reserve_notifications};
+              return (id(controls_fresh_mask) & RESERVE_NOTIFICATIONS_FRESH) &&
+                  id(boiler_reserve_notifications_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t RESERVE_NOTIFICATIONS_FRESH = ${control_bit_reserve_notifications};
+              const std::string &state = id(boiler_reserve_notifications_state).state;
+              return !(id(controls_fresh_mask) & RESERVE_NOTIFICATIONS_FRESH) ||
+                  (state != "on" && state != "off");
+      - lvgl.widget.update:
+          id: system_reserve_protection_switch
+          state:
+            checked: !lambda |-
+              constexpr uint8_t RESERVE_PROTECTION_FRESH = ${control_bit_reserve_protection};
+              return (id(controls_fresh_mask) & RESERVE_PROTECTION_FRESH) &&
+                  id(boiler_reserve_protection_state).state == "on";
+            disabled: !lambda |-
+              constexpr uint8_t RESERVE_PROTECTION_FRESH = ${control_bit_reserve_protection};
+              const std::string &state = id(boiler_reserve_protection_state).state;
+              return !(id(controls_fresh_mask) & RESERVE_PROTECTION_FRESH) ||
+                  (state != "on" && state != "off");
+      - lvgl.widget.update:
+          id: system_notify_batteries_switch
+          state:
+            checked: !lambda return id(notify_sensor_batteries);
+      - lvgl.widget.update:
+          id: system_notify_failures_switch
+          state:
+            checked: !lambda return id(notify_system_failures);

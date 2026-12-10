@@ -1,0 +1,109 @@
+globals:
+  - id: parse_unix_timestamp_value
+    type: std::function<uint32_t(const std::string &)>
+    restore_value: false
+    initial_value: |-
+      [](const std::string &raw_timestamp) -> uint32_t {
+        bool digits_only = !raw_timestamp.empty();
+        for (const char ch : raw_timestamp) {
+          if (ch < '0' || ch > '9') {
+            digits_only = false;
+            break;
+          }
+        }
+        if (digits_only) {
+          char *end = nullptr;
+          const unsigned long long raw = strtoull(raw_timestamp.c_str(), &end, 10);
+          const unsigned long long seconds = raw > 9999999999ULL ? raw / 1000ULL : raw;
+          if (end == raw_timestamp.c_str() || *end != '\0' || seconds == 0 || seconds > UINT32_MAX) return 0;
+          return static_cast<uint32_t>(seconds);
+        }
+
+        size_t first = raw_timestamp.find_first_not_of(" \t\r\n");
+        size_t last = raw_timestamp.find_last_not_of(" \t\r\n");
+        if (first == std::string::npos || last - first + 1 < 16) return 0;
+        const std::string raw = raw_timestamp.substr(first, last - first + 1);
+        size_t datetime_length = 19;
+        if (raw.size() == 16 ||
+            (raw.size() > 16 && (raw[16] == 'Z' || raw[16] == 'z' ||
+                                 raw[16] == '+' || raw[16] == '-'))) {
+          datetime_length = 16;
+        }
+        if (raw.size() < datetime_length) return 0;
+        std::string normalized = raw.substr(0, datetime_length);
+        if (normalized.size() == 16) normalized += ":00";
+        if (normalized.size() != 19) return 0;
+        if (normalized[10] == 'T') normalized[10] = ' ';
+
+        ESPTime parsed{};
+        if (!ESPTime::strptime(normalized, parsed) || !parsed.is_valid(false, false)) return 0;
+
+        size_t suffix_at = datetime_length;
+        if (suffix_at < raw.size() && raw[suffix_at] == '.') {
+          const size_t fraction_start = ++suffix_at;
+          while (suffix_at < raw.size() && raw[suffix_at] >= '0' && raw[suffix_at] <= '9') ++suffix_at;
+          if (suffix_at == fraction_start) return 0;
+        }
+
+        bool has_timezone = false;
+        int32_t offset_seconds = 0;
+        if (suffix_at < raw.size() && (raw[suffix_at] == 'Z' || raw[suffix_at] == 'z')) {
+          if (suffix_at + 1 != raw.size()) return 0;
+          has_timezone = true;
+        } else if (suffix_at < raw.size() && (raw[suffix_at] == '+' || raw[suffix_at] == '-')) {
+          const size_t offset_at = suffix_at;
+          const auto digit = [&](size_t index) -> int {
+            return index < raw.size() && raw[index] >= '0' && raw[index] <= '9' ? raw[index] - '0' : -1;
+          };
+          const int hour_tens = digit(offset_at + 1);
+          const int hour_ones = digit(offset_at + 2);
+          const bool colon = offset_at + 3 < raw.size() && raw[offset_at + 3] == ':';
+          const size_t minute_at = colon ? offset_at + 4 : offset_at + 3;
+          const int minute_tens = digit(minute_at);
+          const int minute_ones = digit(minute_at + 1);
+          if (hour_tens < 0 || hour_ones < 0 || minute_tens < 0 || minute_ones < 0) return 0;
+          if (minute_at + 2 != raw.size()) return 0;
+          const int offset_hours = hour_tens * 10 + hour_ones;
+          const int offset_minutes = minute_tens * 10 + minute_ones;
+          if (offset_hours > 23 || offset_minutes > 59) return 0;
+          offset_seconds = (offset_hours * 60 + offset_minutes) * 60;
+          if (raw[offset_at] == '-') offset_seconds = -offset_seconds;
+          has_timezone = true;
+        } else if (suffix_at != raw.size()) {
+          return 0;
+        }
+
+        if (has_timezone) parsed.recalc_timestamp_utc(false);
+        else parsed.recalc_timestamp_local();
+        const int64_t epoch = static_cast<int64_t>(parsed.timestamp) - offset_seconds;
+        if (epoch <= 0 || epoch > UINT32_MAX) return 0;
+        return static_cast<uint32_t>(epoch);
+      }
+  - id: format_entity_age
+    type: std::function<std::string(uint32_t, bool)>
+    restore_value: false
+    initial_value: |-
+      [](uint32_t updated, bool compact) -> std::string {
+        const auto now = id(panel_time).now();
+        const bool too_far_in_future = updated > now.timestamp && updated - now.timestamp > 60;
+        if (!now.is_valid() || updated == 0 || too_far_in_future) {
+          return compact ? std::string("НЕТ ДАННЫХ") : std::string("ОБНОВЛЕНИЕ: Н/Д");
+        }
+        const uint32_t minutes = now.timestamp > updated ? (now.timestamp - updated) / 60 : 0;
+        if (minutes == 0) return compact ? std::string("ТОЛЬКО ЧТО") : std::string("ОБНОВЛЕНО ТОЛЬКО ЧТО");
+        if (minutes < 60) {
+          return compact
+              ? str_sprintf("%lu МИН НАЗАД", static_cast<unsigned long>(minutes))
+              : str_sprintf("ОБНОВЛЕНО %lu МИН НАЗАД", static_cast<unsigned long>(minutes));
+        }
+        const uint32_t hours = minutes / 60;
+        if (hours < 24) {
+          return compact
+              ? str_sprintf("%lu Ч НАЗАД", static_cast<unsigned long>(hours))
+              : str_sprintf("ОБНОВЛЕНО %lu Ч НАЗАД", static_cast<unsigned long>(hours));
+        }
+        const uint32_t days = hours / 24;
+        return compact
+            ? str_sprintf("%lu ДН НАЗАД", static_cast<unsigned long>(days))
+            : str_sprintf("ОБНОВЛЕНО %lu ДН НАЗАД", static_cast<unsigned long>(days));
+      }

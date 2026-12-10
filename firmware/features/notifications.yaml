@@ -1,0 +1,165 @@
+globals:
+  - id: notification_entries
+    type: std::array<std::array<char, 112>, 20>
+    restore_value: false
+    initial_value: "std::array<std::array<char, 112>, 20>{}"
+  - id: notification_smoke
+    type: std::array<bool, 20>
+    restore_value: false
+    initial_value: "std::array<bool, 20>{}"
+  - id: notification_unread_flags
+    type: std::array<bool, 20>
+    restore_value: false
+    initial_value: "std::array<bool, 20>{}"
+  - id: notification_start
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: notification_count
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: notification_unread_count
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: deye_notification_seen_mask
+    type: uint16_t
+    restore_value: false
+    initial_value: "0"
+  - id: deye_notification_initialized
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: deye_notification_available
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  - id: add_notification
+    mode: queued
+    max_runs: 20
+    parameters:
+      message: string
+      is_smoke: bool
+    then:
+      - lambda: |-
+          constexpr uint8_t capacity = 20;
+          uint8_t index;
+          if (id(notification_count) < capacity) {
+            index = (id(notification_start) + id(notification_count)) % capacity;
+            id(notification_count)++;
+          } else {
+            uint8_t victim_offset = 0;
+            for (uint8_t offset = 0; offset < capacity; offset++) {
+              const uint8_t candidate = (id(notification_start) + offset) % capacity;
+              if (!id(notification_smoke)[candidate]) {
+                victim_offset = offset;
+                break;
+              }
+            }
+            const uint8_t victim = (id(notification_start) + victim_offset) % capacity;
+            if (id(notification_unread_flags)[victim] && id(notification_unread_count) > 0) {
+              id(notification_unread_count)--;
+            }
+            for (uint8_t offset = victim_offset; offset + 1 < capacity; offset++) {
+              const uint8_t destination = (id(notification_start) + offset) % capacity;
+              const uint8_t source = (id(notification_start) + offset + 1) % capacity;
+              id(notification_entries)[destination] = id(notification_entries)[source];
+              id(notification_smoke)[destination] = id(notification_smoke)[source];
+              id(notification_unread_flags)[destination] = id(notification_unread_flags)[source];
+            }
+            index = (id(notification_start) + capacity - 1) % capacity;
+          }
+
+          auto now = id(panel_time).now();
+          auto &entry = id(notification_entries)[index];
+          if (now.is_valid()) {
+            snprintf(entry.data(), entry.size(), "%02d.%02d.%04d %02d:%02d · %s",
+                     now.day_of_month, now.month, now.year, now.hour, now.minute,
+                     message.c_str());
+          } else {
+            snprintf(entry.data(), entry.size(), "ДАТА Н/Д · ВРЕМЯ Н/Д · %s", message.c_str());
+          }
+          id(notification_smoke)[index] = is_smoke;
+          id(notification_unread_flags)[index] = true;
+          id(notification_unread_count)++;
+      - script.execute: refresh_notification_ui
+
+  - id: refresh_notification_ui
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(notification_unread_count) > 0;
+          then:
+            - lvgl.label.update:
+                id: notification_badge_label
+                text: !lambda return str_sprintf("%u", id(notification_unread_count));
+            - lvgl.widget.show: notification_badge
+          else:
+            - lvgl.widget.hide: notification_badge
+      - lvgl.label.update:
+          id: notification_list_label
+          text: !lambda |-
+            if (id(notification_count) == 0) return std::string("Уведомлений нет");
+            std::string result;
+            result.reserve(id(notification_count) * 128);
+            for (uint8_t offset = 0; offset < id(notification_count); offset++) {
+              const uint8_t index = (id(notification_start) + id(notification_count) - 1 - offset) % 20;
+              if (id(notification_unread_flags)[index]) result += "НОВОЕ · ";
+              if (id(notification_smoke)[index]) result += "ДЫМ · ";
+              result += id(notification_entries)[index].data();
+              if (offset + 1 < id(notification_count)) result += "\n";
+            }
+            return result;
+
+  - id: mark_notifications_read
+    mode: restart
+    then:
+      - lambda: |-
+          for (uint8_t offset = 0; offset < id(notification_count); offset++) {
+            const uint8_t index = (id(notification_start) + offset) % 20;
+            id(notification_unread_flags)[index] = false;
+          }
+          id(notification_unread_count) = 0;
+      - script.execute: refresh_notification_ui
+
+  - id: clear_notifications
+    mode: restart
+    then:
+      - lambda: |-
+          id(notification_start) = 0;
+          id(notification_count) = 0;
+          id(notification_unread_count) = 0;
+          id(notification_smoke).fill(false);
+          id(notification_unread_flags).fill(false);
+      - script.execute: refresh_notification_ui
+
+  - id: refresh_deye_notification_state
+    mode: restart
+    then:
+      - lambda: |-
+          constexpr uint16_t DEYE_NOTIFICATION_EXPECTED_MASK = ${deye_notification_expected_mask};
+          if (!id(ha_available) || id(deye_notification_seen_mask) != DEYE_NOTIFICATION_EXPECTED_MASK) return;
+          const bool available =
+              id(deye_pv_power).has_state() && !isnan(id(deye_pv_power).state) &&
+              id(deye_load_power).has_state() && !isnan(id(deye_load_power).state) &&
+              id(deye_grid_power).has_state() && !isnan(id(deye_grid_power).state) &&
+              id(deye_battery_power).has_state() && !isnan(id(deye_battery_power).state) &&
+              id(deye_battery_soc).has_state() && !isnan(id(deye_battery_soc).state) &&
+              id(deye_today_pv).has_state() && !isnan(id(deye_today_pv).state) &&
+              id(deye_grid_voltage).has_state() && !isnan(id(deye_grid_voltage).state) &&
+              id(deye_load_voltage).has_state() && !isnan(id(deye_load_voltage).state) &&
+              id(deye_battery_voltage).has_state() && !isnan(id(deye_battery_voltage).state);
+          if (!id(deye_notification_initialized)) {
+            id(deye_notification_initialized) = true;
+            id(deye_notification_available) = available;
+            return;
+          }
+          const bool became_unavailable = id(deye_notification_available) && !available;
+          id(deye_notification_available) = available;
+          if (became_unavailable && id(notify_system_failures)) {
+            id(add_notification).execute(std::string("Данные Deye недоступны"), false);
+          }

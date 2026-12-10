@@ -1,0 +1,309 @@
+script:
+  - id: navigate_to_page
+    mode: restart
+    parameters:
+      target: int
+    then:
+      - lambda: |-
+          lv_obj_clear_state(id(nav_home), LV_STATE_CHECKED);
+          lv_obj_clear_state(id(nav_energy), LV_STATE_CHECKED);
+          lv_obj_clear_state(id(nav_devices), LV_STATE_CHECKED);
+          lv_obj_clear_state(id(nav_climate), LV_STATE_CHECKED);
+          lv_obj_clear_state(id(nav_security), LV_STATE_CHECKED);
+          lv_obj_clear_state(id(nav_system), LV_STATE_CHECKED);
+          lv_obj_t *const tabs[] = {
+            id(nav_home), id(nav_energy), id(nav_devices),
+            id(nav_climate), id(nav_security), id(nav_system)
+          };
+          if (target >= 0 && target < 6) lv_obj_add_state(tabs[target], LV_STATE_CHECKED);
+      - if:
+          condition:
+            lambda: return target == 0;
+          then:
+            - lvgl.page.show: home_page
+      - if:
+          condition:
+            lambda: return target == 1;
+          then:
+            - lvgl.page.show: energy_page
+      - if:
+          condition:
+            lambda: return target == 2;
+          then:
+            - lvgl.page.show: devices_page
+      - if:
+          condition:
+            lambda: return target == 3;
+          then:
+            - lvgl.page.show: climate_page
+      - if:
+          condition:
+            lambda: return target == 4;
+          then:
+            - lvgl.page.show: security_page
+      - if:
+          condition:
+            lambda: return target == 5;
+          then:
+            - lvgl.page.show: system_page
+
+
+lvgl:
+  top_layer:
+    widgets:
+      - obj:
+          id: top_status_bar
+          x: 0
+          y: 0
+          width: 1024
+          height: 64
+          bg_color: ${color_surface}
+          border_width: 0
+          radius: 0
+          pad_all: 0
+          scrollable: false
+          widgets:
+            - obj:
+                x: 0
+                y: 0
+                width: 10
+                height: 64
+                bg_color: ${color_accent}
+                border_width: 0
+                radius: 0
+            - label:
+                x: 34
+                y: 15
+                width: 270
+                text: ${panel_title}
+                text_font: panel_font_28
+                text_color: ${color_text_primary}
+            - label:
+                id: header_datetime
+                x: 300
+                y: 15
+                width: 295
+                text: "--.--.---- · --:--"
+                text_font: panel_font_28
+                text_color: ${color_text_primary}
+                text_align: CENTER
+            - label:
+                id: connection_icon
+                x: 670
+                y: 14
+                width: 34
+                text: "\U0000E5CD"
+                text_font: panel_icon_28
+                text_color: ${color_error}
+                text_align: CENTER
+            - button:
+                id: notification_bell
+                x: 602
+                y: 4
+                width: 64
+                height: 56
+                bg_opa: TRANSP
+                border_width: 0
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: CENTER
+                      text: "\U0000E7F4"
+                      text_font: panel_icon_28
+                      text_color: ${color_text_primary}
+                on_click:
+                  - lvgl.widget.hide:
+                      - help_overlay
+                      - notification_clear_confirm
+                  - script.execute: mark_notifications_read
+                  - lvgl.widget.show: notification_overlay
+            - obj:
+                id: notification_badge
+                x: 644
+                y: 1
+                width: 30
+                height: 30
+                hidden: true
+                clickable: false
+                bg_color: ${color_error}
+                border_width: 0
+                radius: 15
+                pad_all: 0
+                widgets:
+                  - label:
+                      id: notification_badge_label
+                      align: CENTER
+                      text: "0"
+                      text_font: panel_font_16
+                      text_color: ${color_page_bg}
+            - label:
+                id: connection_status
+                x: 710
+                y: 20
+                width: 290
+                text: WI-FI НЕ ПОДКЛЮЧЕН
+                text_font: panel_font_16
+                text_color: ${color_error}
+                text_align: LEFT
+      - obj:
+          id: bottom_navigation
+          x: 0
+          y: 508
+          width: 1024
+          height: 92
+          bg_color: ${color_surface}
+          border_width: 0
+          radius: 0
+          pad_all: 8
+          scrollable: false
+          widgets:
+            - button:
+                x: 8
+                y: 6
+                width: 160
+                height: 72
+                id: nav_home
+                checkable: true
+                state:
+                  checked: true
+                styles: nav_button_style
+                checked: &nav_checked_style
+                  bg_color: ${color_accent_container}
+                  border_color: ${color_accent}
+                  border_width: 3
+                  text_color: ${color_text_primary}
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000E88A"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: ГЛАВНАЯ
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 0
+            - button:
+                x: 174
+                y: 6
+                width: 160
+                height: 72
+                id: nav_energy
+                checkable: true
+                styles: nav_button_style
+                checked: *nav_checked_style
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000E3E7"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: ЭНЕРГИЯ
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 1
+            - button:
+                x: 340
+                y: 6
+                width: 160
+                height: 72
+                id: nav_devices
+                checkable: true
+                styles: nav_button_style
+                checked: *nav_checked_style
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000E1B1"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: УСТРОЙСТВА
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 2
+            - button:
+                x: 506
+                y: 6
+                width: 160
+                height: 72
+                id: nav_climate
+                checkable: true
+                styles: nav_button_style
+                checked: *nav_checked_style
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000EB3B"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: КЛИМАТ
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 3
+            - button:
+                x: 672
+                y: 6
+                width: 160
+                height: 72
+                id: nav_security
+                checkable: true
+                styles: nav_button_style
+                checked: *nav_checked_style
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000E32A"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: ОХРАНА
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 4
+            - button:
+                x: 838
+                y: 6
+                width: 160
+                height: 72
+                id: nav_system
+                checkable: true
+                styles: nav_button_style
+                checked: *nav_checked_style
+                widgets:
+                  - label:
+                      align: TOP_MID
+                      y: 5
+                      text: "\U0000E8B8"
+                      text_font: panel_icon_28
+                  - label:
+                      align: BOTTOM_MID
+                      y: -3
+                      text: СИСТЕМА
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute:
+                      id: navigate_to_page
+                      target: 5

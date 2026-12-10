@@ -1,0 +1,198 @@
+substitutions:
+  climate_bit_corridor_temperature: "0x01"
+  climate_bit_corridor_humidity: "0x02"
+  climate_bit_bedroom_temperature: "0x04"
+  climate_bit_bedroom_humidity: "0x08"
+  climate_bit_outdoor_temperature: "0x10"
+
+globals:
+  - id: climate_fresh_mask
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: corridor_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: bedroom_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: outdoor_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+
+sensor:
+  - platform: homeassistant
+    id: corridor_temperature
+    entity_id: !secret ha_corridor_temperature_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(climate_fresh_mask) |= ${climate_bit_corridor_temperature};
+          } else {
+            id(climate_fresh_mask) &= static_cast<uint8_t>(~${climate_bit_corridor_temperature});
+          }
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: corridor_humidity
+    entity_id: !secret ha_corridor_humidity_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(climate_fresh_mask) |= ${climate_bit_corridor_humidity};
+          } else {
+            id(climate_fresh_mask) &= static_cast<uint8_t>(~${climate_bit_corridor_humidity});
+          }
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: climate_bedroom_temperature
+    entity_id: !secret ha_bedroom_temperature_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(climate_fresh_mask) |= ${climate_bit_bedroom_temperature};
+          } else {
+            id(climate_fresh_mask) &= static_cast<uint8_t>(~${climate_bit_bedroom_temperature});
+          }
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: bedroom_humidity
+    entity_id: !secret ha_bedroom_humidity_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(climate_fresh_mask) |= ${climate_bit_bedroom_humidity};
+          } else {
+            id(climate_fresh_mask) &= static_cast<uint8_t>(~${climate_bit_bedroom_humidity});
+          }
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: outdoor_temperature
+    entity_id: !secret ha_outdoor_temperature_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(climate_fresh_mask) |= ${climate_bit_outdoor_temperature};
+          } else {
+            id(climate_fresh_mask) &= static_cast<uint8_t>(~${climate_bit_outdoor_temperature});
+          }
+      - script.execute: refresh_climate_ui
+
+
+text_sensor:
+  - platform: homeassistant
+    id: climate_corridor_last_seen
+    entity_id: !secret ha_corridor_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(corridor_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: climate_bedroom_last_seen
+    entity_id: !secret ha_bedroom_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(bedroom_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_climate_ui
+
+  - platform: homeassistant
+    id: climate_outdoor_last_seen
+    entity_id: !secret ha_outdoor_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(outdoor_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_climate_ui
+
+
+script:
+  - id: mark_climate_unavailable
+    mode: restart
+    then:
+      - lambda: |-
+          id(climate_fresh_mask) = 0;
+          id(corridor_last_seen_epoch) = 0;
+          id(bedroom_last_seen_epoch) = 0;
+          id(outdoor_last_seen_epoch) = 0;
+      - script.execute: refresh_climate_ui
+
+  - id: refresh_climate_ui
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: climate_room_1_temperature
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_corridor_temperature})) return std::string("--.- °C");
+            return str_sprintf("%.1f °C", id(corridor_temperature).state);
+      - lvgl.label.update:
+          id: home_indoor_temperature
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_corridor_temperature})) return std::string("--.- °C");
+            return str_sprintf("%.1f °C", id(corridor_temperature).state);
+      - lvgl.label.update:
+          id: home_indoor_status
+          text_color: ${color_text_secondary}
+          text: !lambda |-
+            return !(id(climate_fresh_mask) & ${climate_bit_corridor_temperature})
+                ? std::string("Ожидание Home Assistant") : std::string("Коридор, 1 этаж");
+      - lvgl.label.update:
+          id: climate_room_1_humidity
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_corridor_humidity})) return std::string("-- %");
+            return str_sprintf("%.0f %%", id(corridor_humidity).state);
+      - lvgl.label.update:
+          id: home_indoor_humidity
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_corridor_humidity})) return std::string("-- %");
+            return str_sprintf("%.0f %%", id(corridor_humidity).state);
+      - lvgl.label.update:
+          id: climate_room_2_temperature
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_bedroom_temperature})) return std::string("--.- °C");
+            return str_sprintf("%.1f °C", id(climate_bedroom_temperature).state);
+      - lvgl.label.update:
+          id: climate_room_2_humidity
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_bedroom_humidity})) return std::string("-- %");
+            return str_sprintf("%.0f %%", id(bedroom_humidity).state);
+      - lvgl.label.update:
+          id: climate_outdoor_temperature
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_outdoor_temperature})) return std::string("--.- °C");
+            return str_sprintf("%.1f °C", id(outdoor_temperature).state);
+      - lvgl.label.update:
+          id: home_outdoor_temperature
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(climate_fresh_mask) & ${climate_bit_outdoor_temperature})) return std::string("--.- °C");
+            return str_sprintf("%.1f °C", id(outdoor_temperature).state);
+      - script.execute: refresh_climate_age
+
+  - id: refresh_climate_age
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: climate_room_1_age
+          text: !lambda return id(format_entity_age)(id(corridor_last_seen_epoch), false);
+      - lvgl.label.update:
+          id: climate_room_2_age
+          text: !lambda return id(format_entity_age)(id(bedroom_last_seen_epoch), false);
+      - lvgl.label.update:
+          id: climate_outdoor_age
+          text: !lambda return id(format_entity_age)(id(outdoor_last_seen_epoch), false);

@@ -1,0 +1,152 @@
+substitutions:
+  history_corridor_temperature: "0"
+  history_corridor_humidity: "1"
+  history_bedroom_temperature: "2"
+  history_bedroom_humidity: "3"
+  history_outdoor_temperature: "4"
+  history_door: "5"
+  history_grid: "6"
+
+event_history:
+  id: sensor_history
+
+interval:
+  - interval: 15min
+    then:
+      - script.execute: capture_sensor_history
+
+script:
+  - id: capture_sensor_history
+    mode: restart
+    then:
+      - lambda: |-
+          const auto now = id(panel_time).now();
+          if (!now.is_valid() || !id(ha_available)) return;
+          const auto record = [&](size_t channel, uint8_t fresh_bit, const auto *sensor) {
+            if ((id(climate_fresh_mask) & fresh_bit) && sensor->has_state() && !std::isnan(sensor->state)) {
+              id(sensor_history).record_number(channel, now.timestamp, sensor->state);
+            }
+          };
+          record(${history_corridor_temperature}, ${climate_bit_corridor_temperature}, id(corridor_temperature));
+          record(${history_corridor_humidity}, ${climate_bit_corridor_humidity}, id(corridor_humidity));
+          record(${history_bedroom_temperature}, ${climate_bit_bedroom_temperature}, id(climate_bedroom_temperature));
+          record(${history_bedroom_humidity}, ${climate_bit_bedroom_humidity}, id(bedroom_humidity));
+          record(${history_outdoor_temperature}, ${climate_bit_outdoor_temperature}, id(outdoor_temperature));
+
+  - id: open_sensor_history
+    mode: restart
+    parameters:
+      channel: int
+    then:
+      - script.execute: play_click_chime
+      - lambda: |-
+          const auto now = id(panel_time).now();
+          const size_t selected = static_cast<size_t>(channel);
+          if (now.is_valid()) id(sensor_history).prune(selected, now.timestamp);
+
+          const char *title = "ИСТОРИЯ";
+          const char *unit = "";
+          const char *true_text = "ВКЛЮЧЕНО";
+          const char *false_text = "ВЫКЛЮЧЕНО";
+          int decimals = 0;
+          bool boolean_channel = false;
+          bool current_available = false;
+
+          switch (channel) {
+            case ${history_corridor_temperature}:
+              title = "КОРИДОР · ТЕМПЕРАТУРА";
+              unit = " °C";
+              decimals = 1;
+              break;
+            case ${history_corridor_humidity}:
+              title = "КОРИДОР · ВЛАЖНОСТЬ";
+              unit = " %";
+              break;
+            case ${history_bedroom_temperature}:
+              title = "СПАЛЬНЯ · ТЕМПЕРАТУРА";
+              unit = " °C";
+              decimals = 1;
+              break;
+            case ${history_bedroom_humidity}:
+              title = "СПАЛЬНЯ · ВЛАЖНОСТЬ";
+              unit = " %";
+              break;
+            case ${history_outdoor_temperature}:
+              title = "УЛИЦА · ТЕМПЕРАТУРА";
+              unit = " °C";
+              decimals = 1;
+              break;
+            case ${history_door}:
+              title = "ВХОДНАЯ ДВЕРЬ";
+              true_text = "ОТКРЫТА";
+              false_text = "ЗАКРЫТА";
+              boolean_channel = true;
+              current_available = id(ha_available) && id(security_door_availability) == 1;
+              break;
+            case ${history_grid}:
+              title = "ГОРОДСКАЯ СЕТЬ";
+              true_text = "СЕТЬ ПОЯВИЛАСЬ";
+              false_text = "СЕТЬ ПРОПАЛА";
+              boolean_channel = true;
+              current_available = id(ha_available) && id(deye_grid_availability) == 1;
+              break;
+            default:
+              break;
+          }
+
+          const size_t count = id(sensor_history).size(selected);
+          std::string current;
+          std::string summary;
+          if (boolean_channel) {
+            if (current_available && id(sensor_history).has_bool_state(selected)) {
+              const bool state = id(sensor_history).bool_state(selected);
+              if (channel == ${history_grid}) current = state ? "СЕЙЧАС: СЕТЬ ЕСТЬ" : "СЕЙЧАС: НЕТ СЕТИ";
+              else current = std::string("СЕЙЧАС: ") + (state ? true_text : false_text);
+            } else {
+              current = "СЕЙЧАС: НЕТ ДАННЫХ";
+            }
+            summary = str_sprintf("ИЗМЕНЕНИЙ ЗА 24 Ч: %u", static_cast<unsigned>(count));
+          } else if (count > 0) {
+            float minimum = INFINITY;
+            float maximum = -INFINITY;
+            float sum = 0.0f;
+            for (size_t offset = 0; offset < count; offset++) {
+              const auto *entry = id(sensor_history).newest(selected, offset);
+              minimum = std::min(minimum, entry->value);
+              maximum = std::max(maximum, entry->value);
+              sum += entry->value;
+            }
+            const auto *latest = id(sensor_history).newest(selected, 0);
+            current = str_sprintf("ПОСЛЕДНЯЯ ЗАПИСЬ: %.*f%s", decimals, latest->value, unit);
+            summary = str_sprintf("МИН: %.*f · МАКС: %.*f · СРЕДНЕЕ: %.*f%s",
+                                  decimals, minimum, decimals, maximum,
+                                  decimals, sum / count, unit);
+          } else {
+            current = "СЕЙЧАС: НЕТ ДАННЫХ";
+            summary = "ЗАПИСЕЙ ЗА 24 Ч: 0";
+          }
+
+          std::string list;
+          if (count == 0) {
+            list = boolean_channel ? "За последние 24 часа изменений нет" : "История ещё не накоплена";
+          } else {
+            list.reserve(count * 32);
+            for (size_t offset = 0; offset < count; offset++) {
+              const auto *entry = id(sensor_history).newest(selected, offset);
+              auto local = ESPTime::from_epoch_local(entry->timestamp);
+              list += local.strftime("%d.%m · %H:%M");
+              list += " · ";
+              if (boolean_channel) {
+                list += entry->value > 0.5f ? true_text : false_text;
+              } else {
+                list += str_sprintf("%.*f%s", decimals, entry->value, unit);
+              }
+              if (offset + 1 < count) list += "\n";
+            }
+          }
+
+          lv_label_set_text(id(sensor_history_title), title);
+          lv_label_set_text(id(sensor_history_current), current.c_str());
+          lv_label_set_text(id(sensor_history_summary), summary.c_str());
+          lv_label_set_text(id(sensor_history_list), list.c_str());
+      - lvgl.widget.show: sensor_history_overlay

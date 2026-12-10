@@ -1,0 +1,53 @@
+lvgl:
+  displays:
+    - panel_display
+  touchscreens:
+    - panel_touch
+  color_depth: 16
+  buffer_size: 25%
+  default_font: panel_font_20
+  bg_color: ${color_page_bg}
+  text_color: ${color_text_primary}
+  style_definitions:
+    - id: nav_button_style
+      bg_color: ${color_control}
+      radius: 14
+      shadow_width: 0
+      border_width: 0
+      pad_all: 0
+    - id: control_button_style
+      bg_color: ${color_control}
+      radius: 18
+      shadow_width: 0
+      border_width: 2
+      border_color: ${color_border}
+    - id: page_root_style
+      bg_color: ${color_page_bg}
+      pad_all: 0
+    - id: standard_card_style
+      bg_color: ${color_surface}
+      border_width: 0
+      radius: 18
+      pad_all: 16
+    - id: compact_card_style
+      bg_color: ${color_surface}
+      border_width: 0
+      radius: 18
+      pad_all: 18
+    - id: modal_panel_style
+      bg_color: ${color_surface}
+      border_width: 2
+      radius: 18
+      pad_all: 28
+    - id: help_button_style
+      bg_color: ${color_control}
+      radius: 14
+      shadow_width: 0
+    - id: switch_track_style
+      bg_color: ${color_border}
+    - id: switch_indicator_style
+      bg_color: ${color_disabled}
+    - id: switch_checked_style
+      bg_color: ${color_success}
+    - id: switch_knob_style
+      bg_color: ${color_text_primary}

@@ -1,0 +1,72 @@
+lvgl:
+  pages:
+    - id: devices_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - button:
+            x: 936
+            y: 294
+            width: 60
+            height: 46
+            styles: help_button_style
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "?"
+                  text_font: panel_font_28
+            on_click:
+              - lvgl.label.update:
+                  id: help_title
+                  text: УСТРОЙСТВА
+              - lvgl.label.update:
+                  id: help_body
+                  text: После нажатия состояние кнопки изменится только после подтверждения от Home Assistant. Это исключает ложное отображение команды.
+              - lvgl.widget.show: help_overlay
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: devices_stair_button
+            label_id: devices_stair_light_state
+            x: 28
+            y: 86
+            width: 310
+            height: 180
+            title: ПОДСВЕТКА ЛЕСТНИЦЫ
+            toggle_script: toggle_stair_light
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: devices_hall_button
+            label_id: devices_hall_light_state
+            x: 357
+            y: 86
+            width: 310
+            height: 180
+            title: СВЕТ В ЗАЛЕ
+            toggle_script: toggle_hall_light
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: devices_extractor_button
+            label_id: devices_extractor_state
+            x: 686
+            y: 86
+            width: 310
+            height: 180
+            title: ВЫТЯЖКА
+            toggle_script: toggle_extractor
+        - !include
+          file: ../components/power-relay-card.yaml
+          vars:
+            x: 28
+            y: 294
+            width: 600
+            title: БОЙЛЕР В ТУАЛЕТЕ
+            power_id: devices_boiler_power
+            power_width: 320
+            button_id: devices_boiler_relay_button
+            button_x: 354
+            button_width: 194
+            state_id: devices_boiler_relay_state
+            toggle_script: toggle_boiler_relay

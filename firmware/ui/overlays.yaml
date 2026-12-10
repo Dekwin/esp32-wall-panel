@@ -1,0 +1,282 @@
+lvgl:
+  top_layer:
+    widgets:
+      - obj:
+          id: help_overlay
+          x: 0
+          y: 0
+          width: 1024
+          height: 600
+          hidden: true
+          clickable: true
+          bg_color: ${color_page_bg}
+          bg_opa: 80%
+          border_width: 0
+          radius: 0
+          pad_all: 0
+          scrollable: false
+          widgets:
+            - obj:
+                align: CENTER
+                width: 760
+                height: 300
+                styles: modal_panel_style
+                border_color: ${color_accent}
+                scrollable: false
+                widgets:
+                  - label:
+                      id: help_title
+                      x: 0
+                      y: 0
+                      width: 704
+                      text: СПРАВКА
+                      text_font: panel_font_28
+                      text_color: ${color_accent}
+                  - label:
+                      id: help_body
+                      x: 0
+                      y: 62
+                      width: 704
+                      height: 112
+                      text: Текст справки
+                      text_font: panel_font_24
+                      text_color: ${color_text_primary}
+                      long_mode: WRAP
+                  - button:
+                      x: 504
+                      y: 202
+                      width: 200
+                      height: 60
+                      bg_color: ${color_accent_container}
+                      radius: 14
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text: ЗАКРЫТЬ
+                            text_font: panel_font_20
+                      on_click:
+                        - lvgl.widget.hide: help_overlay
+      - obj:
+          id: notification_overlay
+          x: 0
+          y: 0
+          width: 1024
+          height: 600
+          hidden: true
+          clickable: true
+          bg_color: ${color_page_bg}
+          border_width: 0
+          radius: 0
+          pad_all: 0
+          scrollable: false
+          widgets:
+            - label:
+                x: 40
+                y: 28
+                text: УВЕДОМЛЕНИЯ
+                text_font: panel_font_32
+                text_color: ${color_text_primary}
+            - obj:
+                x: 40
+                y: 86
+                width: 944
+                height: 400
+                bg_color: ${color_surface}
+                border_width: 0
+                radius: 18
+                pad_all: 20
+                scrollable: true
+                widgets:
+                  - label:
+                      id: notification_list_label
+                      x: 0
+                      y: 0
+                      width: 900
+                      text: Уведомлений нет
+                      text_font: panel_font_20
+                      text_color: ${color_text_primary}
+                      long_mode: WRAP
+            - button:
+                x: 40
+                y: 510
+                width: 220
+                height: 62
+                bg_color: ${color_destructive_container}
+                border_color: ${color_error}
+                border_width: 2
+                radius: 14
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: CENTER
+                      text: ОЧИСТИТЬ ВСЕ
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute: play_click_chime
+                  - lvgl.widget.show: notification_clear_confirm
+            - button:
+                x: 764
+                y: 510
+                width: 220
+                height: 62
+                bg_color: ${color_accent_container}
+                radius: 14
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: CENTER
+                      text: ЗАКРЫТЬ
+                      text_font: panel_font_20
+                on_click:
+                  - script.execute: play_click_chime
+                  - lvgl.widget.hide: notification_overlay
+      - obj:
+          id: notification_clear_confirm
+          x: 0
+          y: 0
+          width: 1024
+          height: 600
+          hidden: true
+          clickable: true
+          bg_color: ${color_page_bg}
+          bg_opa: 80%
+          border_width: 0
+          radius: 0
+          pad_all: 0
+          scrollable: false
+          widgets:
+            - obj:
+                align: CENTER
+                width: 620
+                height: 250
+                styles: modal_panel_style
+                border_color: ${color_error}
+                widgets:
+                  - label:
+                      x: 0
+                      y: 0
+                      width: 564
+                      text: ОЧИСТИТЬ ВСЕ УВЕДОМЛЕНИЯ?
+                      text_font: panel_font_28
+                      text_color: ${color_error}
+                      text_align: CENTER
+                  - button:
+                      x: 0
+                      y: 120
+                      width: 250
+                      height: 70
+                      bg_color: ${color_border}
+                      radius: 14
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text: ОТМЕНА
+                      on_click:
+                        - script.execute: play_click_chime
+                        - lvgl.widget.hide: notification_clear_confirm
+                  - button:
+                      x: 314
+                      y: 120
+                      width: 250
+                      height: 70
+                      bg_color: ${color_destructive_container}
+                      border_color: ${color_error}
+                      border_width: 2
+                      radius: 14
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text: ОЧИСТИТЬ
+                      on_click:
+                        - script.execute: play_click_chime
+                        - script.execute: clear_notifications
+                        - lvgl.widget.hide: notification_clear_confirm
+      - obj:
+          id: sensor_history_overlay
+          x: 0
+          y: 0
+          width: 1024
+          height: 600
+          hidden: true
+          clickable: true
+          bg_color: ${color_page_bg}
+          bg_opa: 92%
+          border_width: 0
+          radius: 0
+          pad_all: 0
+          scrollable: false
+          widgets:
+            - obj:
+                align: CENTER
+                width: 820
+                height: 520
+                styles: modal_panel_style
+                border_color: ${color_accent}
+                scrollable: false
+                widgets:
+                  - label:
+                      id: sensor_history_title
+                      x: 0
+                      y: 0
+                      width: 764
+                      text: ИСТОРИЯ
+                      text_font: panel_font_28
+                      text_color: ${color_accent}
+                  - label:
+                      id: sensor_history_current
+                      x: 0
+                      y: 48
+                      width: 764
+                      text: "СЕЙЧАС: НЕТ ДАННЫХ"
+                      text_font: panel_font_32
+                      text_color: ${color_text_primary}
+                  - label:
+                      id: sensor_history_summary
+                      x: 0
+                      y: 94
+                      width: 764
+                      text: "ЗАПИСЕЙ ЗА 24 Ч: 0"
+                      text_font: panel_font_20
+                      text_color: ${color_text_secondary}
+                  - obj:
+                      x: 0
+                      y: 134
+                      width: 764
+                      height: 274
+                      bg_color: ${color_surface}
+                      border_width: 0
+                      radius: 14
+                      pad_all: 16
+                      scrollable: true
+                      scroll_dir: VER
+                      scrollbar_mode: AUTO
+                      widgets:
+                        - label:
+                            id: sensor_history_list
+                            x: 0
+                            y: 0
+                            width: 724
+                            text: История ещё не накоплена
+                            text_font: panel_font_28
+                            text_color: ${color_text_primary}
+                            long_mode: WRAP
+                  - button:
+                      x: 564
+                      y: 424
+                      width: 200
+                      height: 58
+                      bg_color: ${color_accent_container}
+                      radius: 14
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: CENTER
+                            text: ЗАКРЫТЬ
+                            text_font: panel_font_20
+                      on_click:
+                        - script.execute: play_click_chime
+                        - lvgl.widget.hide: sensor_history_overlay
+  pages:

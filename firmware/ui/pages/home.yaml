@@ -1,0 +1,202 @@
+lvgl:
+  pages:
+    - id: home_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - obj:
+            x: 28
+            y: 86
+            width: 280
+            height: 150
+            styles: standard_card_style
+            scrollable: false
+            on_click:
+              - script.execute:
+                  id: navigate_to_page
+                  target: 5
+            widgets:
+              - label:
+                  text: СОСТОЯНИЕ ДАТЧИКОВ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: home_issue_title
+                  x: 0
+                  y: 42
+                  text: ПОДКЛЮЧЕНИЕ
+                  text_font: panel_font_28
+                  text_color: ${color_warning}
+              - label:
+                  id: home_issue_detail
+                  x: 0
+                  y: 94
+                  text: Ожидание Home Assistant
+                  text_font: panel_font_16
+                  text_color: ${color_warning}
+        - obj:
+            x: 320
+            y: 86
+            width: 400
+            height: 150
+            styles: standard_card_style
+            scrollable: false
+            on_click:
+              - script.execute:
+                  id: navigate_to_page
+                  target: 3
+            widgets:
+              - label:
+                  text: КЛИМАТ
+                  text_color: ${color_text_secondary}
+              - label:
+                  x: 0
+                  y: 30
+                  text: В ДОМЕ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  x: 240
+                  y: 30
+                  text: НА УЛИЦЕ
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: home_indoor_temperature
+                  x: 0
+                  y: 58
+                  width: 125
+                  text: --.- °C
+                  text_font: panel_font_32
+                  text_color: ${color_text_primary}
+              - label:
+                  id: home_indoor_humidity
+                  x: 132
+                  y: 58
+                  width: 95
+                  text: -- %
+                  text_font: panel_font_32
+                  text_color: ${color_text_primary}
+              - label:
+                  id: home_outdoor_temperature
+                  x: 240
+                  y: 58
+                  width: 128
+                  text: --.- °C
+                  text_font: panel_font_32
+                  text_color: ${color_text_primary}
+              - label:
+                  id: home_indoor_status
+                  x: 0
+                  y: 104
+                  text: Ожидание Home Assistant
+                  text_font: panel_font_16
+                  text_color: ${color_warning}
+        - obj:
+            x: 732
+            y: 86
+            width: 264
+            height: 150
+            styles: standard_card_style
+            scrollable: false
+            on_click:
+              - script.execute:
+                  id: navigate_to_page
+                  target: 1
+            widgets:
+              - label:
+                  text: ПОТРЕБЛЕНИЕ ДОМА
+                  text_font: panel_font_20
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: home_energy_power
+                  x: 0
+                  y: 42
+                  text: -- Вт
+                  text_font: panel_font_32
+                  text_color: ${color_text_primary}
+              - label:
+                  id: home_energy_battery_detail
+                  x: 0
+                  y: 94
+                  width: 68
+                  text: "АКБ--%"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: LEFT
+              - obj:
+                  x: 66
+                  y: 92
+                  width: 1
+                  height: 24
+                  bg_color: ${color_border}
+                  border_width: 0
+                  radius: 0
+                  pad_all: 0
+                  clickable: false
+              - label:
+                  id: home_energy_grid_detail
+                  x: 68
+                  y: 94
+                  width: 82
+                  text: "СЕТЬ --"
+                  text_font: panel_font_16
+                  text_color: ${color_warning}
+                  text_align: CENTER
+              - obj:
+                  x: 148
+                  y: 92
+                  width: 1
+                  height: 24
+                  bg_color: ${color_border}
+                  border_width: 0
+                  radius: 0
+                  pad_all: 0
+                  clickable: false
+              - label:
+                  id: home_energy_pv_detail
+                  x: 150
+                  y: 94
+                  width: 82
+                  text: ""
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+                  text_align: RIGHT
+        - label:
+            x: 28
+            y: 272
+            text: БЫСТРЫЕ ДЕЙСТВИЯ
+            text_font: panel_font_24
+            text_color: ${color_text_secondary}
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: home_stair_button
+            label_id: home_stair_light_state
+            x: 28
+            y: 314
+            width: 312
+            height: 112
+            title: ПОДСВЕТКА ЛЕСТНИЦЫ
+            toggle_script: toggle_stair_light
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: home_extractor_button
+            label_id: home_extractor_state
+            x: 356
+            y: 314
+            width: 312
+            height: 112
+            title: ВЫТЯЖКА
+            toggle_script: toggle_extractor
+        - !include
+          file: ../components/control-action-button.yaml
+          vars:
+            button_id: home_boiler_relay_button
+            label_id: home_boiler_relay_state
+            x: 684
+            y: 314
+            width: 312
+            height: 112
+            title: БОЙЛЕР
+            toggle_script: toggle_boiler_relay

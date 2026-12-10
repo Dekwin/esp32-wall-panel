@@ -1,0 +1,120 @@
+lvgl:
+  pages:
+    - id: security_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - obj:
+            x: 28
+            y: 86
+            width: 248
+            height: 200
+            styles: compact_card_style
+            scrollable: false
+            on_click:
+              - script.execute:
+                  id: open_sensor_history
+                  channel: ${history_door}
+            widgets:
+              - label:
+                  text: ВХОДНАЯ ДВЕРЬ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: security_door_state
+                  x: 0
+                  y: 35
+                  width: 212
+                  height: 100
+                  text: НЕТ ДАННЫХ
+                  text_font: panel_font_32
+                  text_color: ${color_warning}
+                  long_mode: WRAP
+              - label:
+                  id: security_door_age
+                  x: 0
+                  y: 145
+                  text: "ОБНОВЛЕНИЕ: Н/Д"
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+        - !include
+          file: ../components/motion-card.yaml
+          vars:
+            x: 292
+            title: КОРИДОР, 1 ЭТАЖ
+            state_id: security_motion_1_state
+            detail_id: security_motion_1_detail
+            detail_y: 92
+            detail_text: БЕЗ ДАТЧИКА LUX
+            detail_font: panel_font_16
+            age_id: security_motion_1_age
+        - !include
+          file: ../components/motion-card.yaml
+          vars:
+            x: 532
+            title: КОРИДОР, 2 ЭТАЖ
+            state_id: security_motion_2_state
+            detail_id: security_motion_2_detail
+            detail_y: 88
+            detail_text: -- ЛК
+            detail_font: panel_font_28
+            age_id: security_motion_2_age
+        - !include
+          file: ../components/motion-card.yaml
+          vars:
+            x: 772
+            title: ГАРАЖ
+            state_id: security_motion_3_state
+            detail_id: security_motion_3_detail
+            detail_y: 88
+            detail_text: -- ЛК
+            detail_font: panel_font_28
+            age_id: security_motion_3_age
+        - obj:
+            x: 28
+            y: 314
+            width: 700
+            height: 150
+            styles: compact_card_style
+            scrollable: false
+            widgets:
+              - label:
+                  text: УВЕДОМЛЕНИЯ В TELEGRAM
+                  text_font: panel_font_24
+                  text_color: ${color_text_secondary}
+              - label:
+                  x: 0
+                  y: 46
+                  text: При движении на любом датчике
+                  text_font: panel_font_20
+                  text_color: ${color_text_primary}
+              - label:
+                  id: security_motion_notify_state
+                  x: 300
+                  y: 70
+                  width: 260
+                  text: "ОТПРАВКА: НЕТ ДАННЫХ"
+                  text_color: ${color_warning}
+                  text_align: RIGHT
+              - switch:
+                  id: security_motion_notify_switch
+                  x: 575
+                  y: 57
+                  width: 76
+                  height: 38
+                  bg_color: ${color_border}
+                  bg_opa: COVER
+                  border_width: 1
+                  border_color: ${color_disabled}
+                  indicator:
+                    bg_color: ${color_disabled}
+                    bg_opa: COVER
+                    checked:
+                      bg_color: ${color_success}
+                      bg_opa: COVER
+                  knob:
+                    bg_color: ${color_text_primary}
+                    bg_opa: COVER
+                  state:
+                    disabled: true
+                  on_click:
+                    - script.execute: set_motion_notifications

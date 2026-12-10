@@ -1,0 +1,410 @@
+substitutions:
+  deye_bit_pv_power: "0x0001"
+  deye_bit_load_power: "0x0002"
+  deye_bit_grid_power: "0x0004"
+  deye_bit_battery_power: "0x0008"
+  deye_bit_battery_soc: "0x0010"
+  deye_bit_today_pv: "0x0020"
+  deye_bit_grid_voltage: "0x0040"
+  deye_bit_load_voltage: "0x0080"
+  deye_bit_battery_voltage: "0x0100"
+  deye_bit_today_grid_import: "0x0200"
+  deye_notification_expected_mask: "(${deye_bit_pv_power} | ${deye_bit_load_power} | ${deye_bit_grid_power} | ${deye_bit_battery_power} | ${deye_bit_battery_soc} | ${deye_bit_today_pv} | ${deye_bit_grid_voltage} | ${deye_bit_load_voltage} | ${deye_bit_battery_voltage})"
+  deye_solar_share_mask: "(${deye_bit_today_pv} | ${deye_bit_today_grid_import})"
+
+globals:
+  - id: deye_last_update_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: deye_grid_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: deye_grid_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: deye_ui_fresh_mask
+    type: uint16_t
+    restore_value: false
+    initial_value: "0"
+
+sensor:
+  - platform: homeassistant
+    id: deye_pv_power
+    entity_id: !secret ha_deye_pv_power_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_pv_power};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_pv_power});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_pv_power};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_load_power
+    entity_id: !secret ha_deye_load_power_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_load_power};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_load_power});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_load_power};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_grid_power
+    entity_id: !secret ha_deye_grid_power_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_grid_power};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_grid_power});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_grid_power};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_battery_power
+    entity_id: !secret ha_deye_battery_power_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_battery_power};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_battery_power});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_battery_power};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_battery_soc
+    entity_id: !secret ha_deye_battery_soc_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_battery_soc};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_battery_soc});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_battery_soc};
+          static bool initialized = false;
+          static float previous = NAN;
+          if (!isnan(x)) {
+            constexpr uint8_t RESERVE_NOTIFICATIONS_FRESH = ${control_bit_reserve_notifications};
+            const bool notifications_enabled =
+                (id(controls_fresh_mask) & RESERVE_NOTIFICATIONS_FRESH) &&
+                id(boiler_reserve_notifications_state).state == "on";
+            if (initialized && previous >= ${battery_low_threshold}.0f &&
+                x < ${battery_low_threshold}.0f && notifications_enabled) {
+              id(add_notification).execute(std::string("Низкий SOC Deye"), false);
+            }
+            initialized = true;
+            previous = x;
+          }
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_today_pv
+    entity_id: !secret ha_deye_today_pv_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_today_pv};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_today_pv});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_today_pv};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_today_grid_import
+    entity_id: !secret ha_deye_today_grid_import_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_today_grid_import};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_today_grid_import});
+          }
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_grid_voltage
+    entity_id: !secret ha_deye_grid_voltage_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_grid_voltage};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_grid_voltage});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_grid_voltage};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_load_voltage
+    entity_id: !secret ha_deye_load_voltage_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_load_voltage};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_load_voltage});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_load_voltage};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+  - platform: homeassistant
+    id: deye_battery_voltage
+    entity_id: !secret ha_deye_battery_voltage_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (id(panel_api).is_connected_with_state_subscription() && !isnan(x)) {
+            id(deye_ui_fresh_mask) |= ${deye_bit_battery_voltage};
+          } else {
+            id(deye_ui_fresh_mask) &= static_cast<uint16_t>(~${deye_bit_battery_voltage});
+          }
+          id(deye_notification_seen_mask) |= ${deye_bit_battery_voltage};
+      - script.execute: refresh_deye_notification_state
+      - script.execute: refresh_energy_ui
+
+
+text_sensor:
+  - platform: homeassistant
+    id: deye_last_update
+    entity_id: !secret ha_deye_load_power_entity
+    attribute: last_update_time
+    internal: true
+    on_value:
+      - lambda: |-
+          uint32_t updated = id(parse_unix_timestamp_value)(x);
+          if (updated == 0) {
+            const auto now = id(panel_time).now();
+            if (now.is_valid()) updated = now.timestamp;
+          }
+          id(deye_last_update_epoch) = updated;
+      - script.execute: refresh_energy_ui
+  - platform: homeassistant
+    id: deye_grid_on_raw
+    entity_id: !secret ha_deye_grid_on_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool valid = x == "on" || x == "off";
+          if (valid) {
+            id(deye_grid_level) = x == "on";
+            const auto now = id(panel_time).now();
+            id(sensor_history).observe_bool(${history_grid}, now.is_valid() ? now.timestamp : 0, x == "on");
+          }
+          id(deye_grid_availability) = valid ? 1 : 2;
+          id(mark_ha_critical_seen).execute(${ha_bit_deye_grid});
+          id(refresh_energy_ui).execute();
+
+
+script:
+  - id: mark_energy_unavailable
+    mode: restart
+    then:
+      - lambda: |-
+          id(deye_ui_fresh_mask) = 0;
+          id(deye_last_update_epoch) = 0;
+          id(deye_grid_availability) = id(ha_syncing) ? 0 : 2;
+          id(deye_notification_seen_mask) = 0;
+          id(deye_notification_initialized) = false;
+          id(deye_notification_available) = false;
+      - script.execute: refresh_energy_ui
+
+  - id: refresh_energy_ui
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: energy_pv_power
+          text_color: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0001)) return lv_color_hex(${color_warning});
+            return id(deye_pv_power).state > 5.0f ? lv_color_hex(${color_accent})
+                                                  : lv_color_hex(${color_text_secondary});
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0001)) return std::string("-- Вт");
+            return str_sprintf("%.0f Вт", id(deye_pv_power).state);
+      - lvgl.label.update:
+          id: energy_home_power
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0002)) return std::string("-- Вт");
+            return str_sprintf("%.0f Вт", id(deye_load_power).state);
+      - lvgl.label.update:
+          id: home_energy_power
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0002)) return std::string("-- Вт");
+            return str_sprintf("%.0f Вт", id(deye_load_power).state);
+      - lvgl.label.update:
+          id: energy_grid_power
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0004)) return std::string("-- Вт");
+            return str_sprintf("%.0f Вт", std::abs(id(deye_grid_power).state));
+      - lvgl.label.update:
+          id: energy_grid_direction
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0004)) return std::string("СЕТЬ");
+            return id(deye_grid_power).state >= 0.0f ? std::string("ИМПОРТ ИЗ СЕТИ") : std::string("ЭКСПОРТ В СЕТЬ");
+      - lvgl.label.update:
+          id: energy_battery_power
+          text_color: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0008)) return lv_color_hex(${color_warning});
+            if (id(deye_battery_power).state < 0.0f) return lv_color_hex(${color_accent});
+            if ((id(deye_ui_fresh_mask) & 0x0010) && id(deye_battery_soc).state < 20.0f) {
+              return lv_color_hex(${color_error});
+            }
+            return lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0008)) return std::string("-- Вт");
+            return str_sprintf("%.0f Вт", std::abs(id(deye_battery_power).state));
+      - lvgl.label.update:
+          id: energy_battery_direction
+          text_color: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0008)) return lv_color_hex(${color_warning});
+            if (id(deye_battery_power).state < 0.0f) return lv_color_hex(${color_accent});
+            if ((id(deye_ui_fresh_mask) & 0x0010) && id(deye_battery_soc).state < 20.0f) {
+              return lv_color_hex(${color_error});
+            }
+            return lv_color_hex(${color_text_primary});
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0008)) return std::string("АККУМУЛЯТОР");
+            return id(deye_battery_power).state >= 0.0f
+                ? std::string("РАЗРЯДКА\nАККУМУЛЯТОРА")
+                : std::string("ЗАРЯДКА\nАККУМУЛЯТОРА");
+      - lvgl.label.update:
+          id: energy_battery_soc
+          text_color: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0010)) return lv_color_hex(${color_warning});
+            const float soc = id(deye_battery_soc).state;
+            if (soc < 20.0f) return lv_color_hex(${color_error});
+            if (soc < 50.0f) return lv_color_hex(${color_warning});
+            return lv_color_hex(${color_success});
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0010)) return std::string("-- %");
+            return str_sprintf("%.0f %%", id(deye_battery_soc).state);
+      - lvgl.label.update:
+          id: home_energy_battery_detail
+          text_color: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0010)) return lv_color_hex(${color_warning});
+            const float soc = id(deye_battery_soc).state;
+            if (soc < 20.0f) return lv_color_hex(${color_error});
+            if (soc < 50.0f) return lv_color_hex(${color_warning});
+            return lv_color_hex(${color_success});
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0010)) return std::string("АКБ--%");
+            return str_sprintf("АКБ%.0f%%", id(deye_battery_soc).state);
+      - lvgl.label.update:
+          id: home_energy_grid_detail
+          text_color: !lambda |-
+            if (id(deye_grid_availability) != 1) return lv_color_hex(${color_warning});
+            return id(deye_grid_level) ? lv_color_hex(${color_success}) : lv_color_hex(${color_error});
+          text: !lambda |-
+            if (id(deye_grid_availability) != 1) return std::string("СЕТЬ --");
+            return id(deye_grid_level) ? std::string("СЕТЬ ЕСТЬ") : std::string("НЕТ СЕТИ");
+      - lvgl.label.update:
+          id: home_energy_pv_detail
+          text_color: ${color_text_secondary}
+          text: !lambda |-
+            const auto now = id(panel_time).now();
+            const bool daytime = now.is_valid() ? (now.hour >= 6 && now.hour < 22)
+                                                : ((id(deye_ui_fresh_mask) & 0x0001) &&
+                                                   id(deye_pv_power).state > 5.0f);
+            if (!daytime || !(id(deye_ui_fresh_mask) & 0x0001)) return std::string();
+            const float pv = id(deye_pv_power).state;
+            if (pv <= 5.0f) return std::string();
+            return pv >= 1000.0f ? str_sprintf("PV %.1fкВт", pv / 1000.0f)
+                                 : str_sprintf("PV %.0fВт", pv);
+      - lvgl.label.update:
+          id: energy_today_pv
+          text_color: ${color_accent}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0020)) return std::string("-- кВт·ч");
+            return str_sprintf("%.1f кВт·ч", id(deye_today_pv).state);
+      - lvgl.label.update:
+          id: energy_today_grid_import
+          text_color: ${color_text_primary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0200)) return std::string("-- кВт·ч");
+            return str_sprintf("%.1f кВт·ч", id(deye_today_grid_import).state);
+      - lvgl.label.update:
+          id: energy_today_solar_share
+          text_color: ${color_accent}
+          text: !lambda |-
+            constexpr uint16_t SOLAR_SHARE_MASK = ${deye_solar_share_mask};
+            if ((id(deye_ui_fresh_mask) & SOLAR_SHARE_MASK) != SOLAR_SHARE_MASK) return std::string("-- %");
+            const float pv = std::max(0.0f, id(deye_today_pv).state);
+            const float grid = std::max(0.0f, id(deye_today_grid_import).state);
+            const float total = pv + grid;
+            if (total <= 0.001f) return std::string("-- %");
+            return str_sprintf("%.0f %%", 100.0f * pv / total);
+      - lvgl.label.update:
+          id: energy_grid_voltage
+          text_color: ${color_text_secondary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0040)) return std::string("ВХОД: -- В");
+            return str_sprintf("ВХОД: %.0f В", id(deye_grid_voltage).state);
+      - lvgl.label.update:
+          id: energy_home_voltage
+          text_color: ${color_text_secondary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0080)) return std::string("ВЫХОД: -- В");
+            return str_sprintf("ВЫХОД: %.0f В", id(deye_load_voltage).state);
+      - lvgl.label.update:
+          id: energy_battery_soc_voltage
+          text_color: ${color_text_secondary}
+          text: !lambda |-
+            if (!(id(deye_ui_fresh_mask) & 0x0100)) return std::string("-- В");
+            return str_sprintf("%.1f В", id(deye_battery_voltage).state);
+      - lvgl.label.update:
+          id: energy_last_update
+          text_color: ${color_text_secondary}
+          text: !lambda return id(format_entity_age)(id(deye_last_update_epoch), false);
+      - lvgl.label.update:
+          id: energy_grid_status_icon
+          text: !lambda |-
+            if (id(deye_grid_availability) != 1) return std::string("\U0000E5D3");
+            return id(deye_grid_level) ? std::string("\U0000E5CA") : std::string("\U0000E5CD");
+          text_color: !lambda |-
+            if (id(deye_grid_availability) != 1) return lv_color_hex(${color_warning});
+            return id(deye_grid_level) ? lv_color_hex(${color_success}) : lv_color_hex(${color_error});
+      - lvgl.label.update:
+          id: energy_grid_status
+          text_color: !lambda |-
+            if (id(deye_grid_availability) != 1) return lv_color_hex(${color_warning});
+            return id(deye_grid_level) ? lv_color_hex(${color_success}) : lv_color_hex(${color_error});
+          text: !lambda |-
+            if (id(deye_grid_availability) == 0) return std::string("ОЖИДАНИЕ HOME ASSISTANT");
+            if (id(deye_grid_availability) != 1) return std::string("ДАННЫЕ НЕДОСТУПНЫ");
+            return id(deye_grid_level) ? std::string("СЕТЬ ЕСТЬ") : std::string("НЕТ СЕТИ");

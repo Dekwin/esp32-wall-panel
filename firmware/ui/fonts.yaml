@@ -1,0 +1,64 @@
+font:
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_16
+    size: 16
+    bpp: 4
+    glyphsets: []
+    glyphs: &panel_glyphs
+      - " !\"%()+,-./:;?0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz°·АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_20
+    size: 20
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_24
+    size: 24
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_28
+    size: 28
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_32
+    size: 32
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_36
+    size: 36
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_40
+    size: 40
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_48
+    size: 48
+    bpp: 4
+    glyphsets: []
+    glyphs: *panel_glyphs
+  - file: "assets/fonts/Roboto-Regular.ttf"
+    id: panel_font_104
+    size: 104
+    bpp: 4
+    glyphsets: []
+    glyphs:
+      - " -:0123456789"
+  - file: "assets/fonts/MaterialIcons-Regular.ttf"
+    id: panel_icon_28
+    size: 28
+    bpp: 4
+    glyphsets: []
+    glyphs:
+      - "\U0000E1B1\U0000E32A\U0000E3E7\U0000E5CA\U0000E5CD\U0000E5D3\U0000E7F4\U0000E88A\U0000E8B8\U0000EB3B"

@@ -1,0 +1,25 @@
+button:
+  id: ${button_id}
+  x: ${x}
+  y: ${y}
+  width: ${width}
+  height: ${height}
+  styles: control_button_style
+  state:
+    disabled: true
+  checked:
+    bg_color: ${color_control}
+    border_color: ${color_success}
+    border_width: 3
+  widgets:
+    - label:
+        id: ${label_id}
+        align: CENTER
+        text: |-
+          ${title}
+          НЕТ ДАННЫХ
+        text_align: CENTER
+        text_color: ${color_text_secondary}
+        text_font: panel_font_24
+  on_click:
+    - script.execute: ${toggle_script}

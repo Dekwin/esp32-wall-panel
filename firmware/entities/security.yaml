@@ -1,0 +1,315 @@
+globals:
+  - id: security_door_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_1_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_2_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_3_last_seen_epoch
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_door_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_door_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_1_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_motion_1_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_2_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_motion_2_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_3_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_motion_3_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: security_motion_2_illuminance_fresh
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_motion_3_illuminance_fresh
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: security_motion_notify_fresh
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+sensor:
+  - platform: homeassistant
+    id: security_motion_2_illuminance
+    entity_id: !secret ha_security_motion_2_illuminance_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_2_illuminance_fresh) = id(panel_api).is_connected_with_state_subscription();
+      - script.execute: refresh_security_ui
+
+  - platform: homeassistant
+    id: security_motion_3_illuminance
+    entity_id: !secret ha_security_motion_3_illuminance_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_3_illuminance_fresh) = id(panel_api).is_connected_with_state_subscription();
+      - script.execute: refresh_security_ui
+
+
+text_sensor:
+  - platform: homeassistant
+    id: security_door_last_seen
+    entity_id: !secret ha_security_door_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(security_door_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_security_ui
+
+  - platform: homeassistant
+    id: security_motion_1_last_seen
+    entity_id: !secret ha_security_motion_1_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_1_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_security_ui
+
+  - platform: homeassistant
+    id: security_motion_2_last_seen
+    entity_id: !secret ha_security_motion_2_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_2_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_security_ui
+
+  - platform: homeassistant
+    id: security_motion_3_last_seen
+    entity_id: !secret ha_security_motion_3_last_report_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_3_last_seen_epoch) = id(parse_unix_timestamp_value)(x);
+      - script.execute: refresh_security_ui
+
+  - platform: homeassistant
+    id: security_motion_notify
+    entity_id: !secret ha_motion_notify_automation_entity
+    internal: true
+    on_value:
+      - lambda: id(security_motion_notify_fresh) = id(panel_api).is_connected_with_state_subscription();
+      - script.execute: refresh_security_ui
+  - platform: homeassistant
+    id: security_door_raw
+    entity_id: !secret ha_security_door_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool valid = x == "on" || x == "off";
+          if (valid) {
+            id(security_door_level) = x == "on";
+            const auto now = id(panel_time).now();
+            id(sensor_history).observe_bool(${history_door}, now.is_valid() ? now.timestamp : 0, x == "on");
+          }
+          id(security_door_availability) = valid ? 1 : 2;
+          id(mark_ha_critical_seen).execute(${ha_bit_door});
+          id(refresh_security_ui).execute();
+          id(refresh_issues).execute();
+
+  - platform: homeassistant
+    id: security_motion_1_raw
+    entity_id: !secret ha_security_motion_1_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool valid = x == "on" || x == "off";
+          if (valid) id(security_motion_1_level) = x == "on";
+          id(security_motion_1_availability) = valid ? 1 : 2;
+          id(mark_ha_critical_seen).execute(${ha_bit_motion_1});
+          id(refresh_security_ui).execute();
+
+  - platform: homeassistant
+    id: security_motion_2_raw
+    entity_id: !secret ha_security_motion_2_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool valid = x == "on" || x == "off";
+          if (valid) id(security_motion_2_level) = x == "on";
+          id(security_motion_2_availability) = valid ? 1 : 2;
+          id(mark_ha_critical_seen).execute(${ha_bit_motion_2});
+          id(refresh_security_ui).execute();
+
+  - platform: homeassistant
+    id: security_motion_3_raw
+    entity_id: !secret ha_security_motion_3_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool valid = x == "on" || x == "off";
+          if (valid) id(security_motion_3_level) = x == "on";
+          id(security_motion_3_availability) = valid ? 1 : 2;
+          id(mark_ha_critical_seen).execute(${ha_bit_motion_3});
+          id(refresh_security_ui).execute();
+
+script:
+  - id: set_motion_notifications
+    mode: restart
+    then:
+      - script.execute: play_click_chime
+      - if:
+          condition:
+            lambda: return id(panel_api).is_connected_with_state_subscription();
+          then:
+            - if:
+                condition:
+                  lambda: return lv_obj_has_state(id(security_motion_notify_switch), LV_STATE_CHECKED);
+                then:
+                  - homeassistant.action:
+                      action: automation.turn_on
+                      data:
+                        entity_id: !secret ha_motion_notify_automation_entity
+                else:
+                  - homeassistant.action:
+                      action: automation.turn_off
+                      data:
+                        entity_id: !secret ha_motion_notify_automation_entity
+
+  - id: render_security_state
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: security_door_state
+          text: !lambda |-
+            if (id(security_door_availability) == 0) return std::string("ОЖИДАНИЕ HOME ASSISTANT");
+            if (id(security_door_availability) != 1) return std::string("ДАТЧИК НЕДОСТУПЕН");
+            return id(security_door_level) ? std::string("ОТКРЫТА") : std::string("ЗАКРЫТА");
+          text_color: !lambda |-
+            if (id(security_door_availability) != 1) return lv_color_hex(${color_warning});
+            return id(security_door_level) ? lv_color_hex(${color_warning}) : lv_color_hex(${color_text_primary});
+      - lvgl.label.update:
+          id: security_motion_1_state
+          text: !lambda |-
+            if (id(security_motion_1_availability) == 0) return std::string("ОЖИДАНИЕ HOME ASSISTANT");
+            if (id(security_motion_1_availability) != 1) return std::string("ДАТЧИК НЕДОСТУПЕН");
+            return id(security_motion_1_level) ? std::string("ДВИЖЕНИЕ") : std::string("НЕТ ДВИЖЕНИЯ");
+          text_color: !lambda |-
+            if (id(security_motion_1_availability) != 1) return lv_color_hex(${color_warning});
+            return id(security_motion_1_level) ? lv_color_hex(${color_warning}) : lv_color_hex(${color_text_primary});
+      - lvgl.label.update:
+          id: security_motion_2_state
+          text: !lambda |-
+            if (id(security_motion_2_availability) == 0) return std::string("ОЖИДАНИЕ HOME ASSISTANT");
+            if (id(security_motion_2_availability) != 1) return std::string("ДАТЧИК НЕДОСТУПЕН");
+            return id(security_motion_2_level) ? std::string("ДВИЖЕНИЕ") : std::string("НЕТ ДВИЖЕНИЯ");
+          text_color: !lambda |-
+            if (id(security_motion_2_availability) != 1) return lv_color_hex(${color_warning});
+            return id(security_motion_2_level) ? lv_color_hex(${color_warning}) : lv_color_hex(${color_text_primary});
+      - lvgl.label.update:
+          id: security_motion_3_state
+          text: !lambda |-
+            if (id(security_motion_3_availability) == 0) return std::string("ОЖИДАНИЕ HOME ASSISTANT");
+            if (id(security_motion_3_availability) != 1) return std::string("ДАТЧИК НЕДОСТУПЕН");
+            return id(security_motion_3_level) ? std::string("ДВИЖЕНИЕ") : std::string("НЕТ ДВИЖЕНИЯ");
+          text_color: !lambda |-
+            if (id(security_motion_3_availability) != 1) return lv_color_hex(${color_warning});
+            return id(security_motion_3_level) ? lv_color_hex(${color_warning}) : lv_color_hex(${color_text_primary});
+      - lvgl.label.update:
+          id: security_motion_2_detail
+          text: !lambda |-
+            if (!id(security_motion_2_illuminance_fresh) ||
+                !id(security_motion_2_illuminance).has_state() ||
+                isnan(id(security_motion_2_illuminance).state)) return std::string("-- ЛК");
+            return str_sprintf("%.0f ЛК", id(security_motion_2_illuminance).state);
+      - lvgl.label.update:
+          id: security_motion_3_detail
+          text: !lambda |-
+            if (!id(security_motion_3_illuminance_fresh) ||
+                !id(security_motion_3_illuminance).has_state() ||
+                isnan(id(security_motion_3_illuminance).state)) return std::string("-- ЛК");
+            return str_sprintf("%.0f ЛК", id(security_motion_3_illuminance).state);
+      - lvgl.widget.update:
+          id: security_motion_notify_switch
+          state:
+            checked: !lambda return id(security_motion_notify_fresh) && id(security_motion_notify).state == "on";
+            disabled: !lambda return !id(security_motion_notify_fresh) || (id(security_motion_notify).state != "on" && id(security_motion_notify).state != "off");
+      - lvgl.label.update:
+          id: security_motion_notify_state
+          text: !lambda |-
+            if (!id(security_motion_notify_fresh)) return std::string("ОТПРАВКА: НЕТ ДАННЫХ");
+            if (id(security_motion_notify).state == "on") return std::string("ОТПРАВКА ВКЛЮЧЕНА");
+            if (id(security_motion_notify).state == "off") return std::string("ОТПРАВКА ВЫКЛЮЧЕНА");
+            return std::string("ОТПРАВКА: НЕТ ДАННЫХ");
+          text_color: !lambda |-
+            const auto &state = id(security_motion_notify).state;
+            if (!id(security_motion_notify_fresh) || (state != "on" && state != "off")) {
+              return lv_color_hex(${color_warning});
+            }
+            return state == "on" ? lv_color_hex(${color_success}) : lv_color_hex(${color_text_secondary});
+
+  - id: render_security_age
+    mode: restart
+    then:
+      - lvgl.label.update:
+          id: security_door_age
+          text: !lambda return id(format_entity_age)(id(security_door_last_seen_epoch), false);
+      - lvgl.label.update:
+          id: security_motion_1_age
+          text: !lambda return id(format_entity_age)(id(security_motion_1_last_seen_epoch), true);
+      - lvgl.label.update:
+          id: security_motion_2_age
+          text: !lambda return id(format_entity_age)(id(security_motion_2_last_seen_epoch), true);
+      - lvgl.label.update:
+          id: security_motion_3_age
+          text: !lambda return id(format_entity_age)(id(security_motion_3_last_seen_epoch), true);
+
+  - id: refresh_security_ui
+    mode: restart
+    then:
+      - script.execute: render_security_state
+      - script.execute: render_security_age
+
+  - id: mark_security_unavailable
+    mode: restart
+    then:
+      - lambda: |-
+          const uint8_t unavailable = id(ha_syncing) ? 0 : 2;
+          id(security_door_availability) = unavailable;
+          id(security_motion_1_availability) = unavailable;
+          id(security_motion_2_availability) = unavailable;
+          id(security_motion_3_availability) = unavailable;
+          id(security_door_last_seen_epoch) = 0;
+          id(security_motion_1_last_seen_epoch) = 0;
+          id(security_motion_2_last_seen_epoch) = 0;
+          id(security_motion_3_last_seen_epoch) = 0;
+          id(security_motion_2_illuminance_fresh) = false;
+          id(security_motion_3_illuminance_fresh) = false;
+          id(security_motion_notify_fresh) = false;
+      - script.execute: refresh_security_ui

@@ -1,0 +1,35 @@
+obj:
+  x: ${x}
+  y: 86
+  width: 224
+  height: 200
+  styles: standard_card_style
+  scrollable: false
+  widgets:
+    - label:
+        text: ${title}
+        text_color: ${color_text_secondary}
+    - label:
+        id: ${state_id}
+        x: 0
+        y: 34
+        width: 192
+        height: 54
+        text: НЕТ ДАННЫХ
+        text_font: panel_font_24
+        text_color: ${color_warning}
+        long_mode: WRAP
+    - label:
+        id: ${detail_id}
+        x: 0
+        y: ${detail_y}
+        text: ${detail_text}
+        text_font: ${detail_font}
+        text_color: ${color_text_secondary}
+    - label:
+        id: ${age_id}
+        x: 0
+        y: 150
+        text: НЕТ ДАННЫХ
+        text_font: panel_font_16
+        text_color: ${color_text_secondary}

@@ -1,0 +1,296 @@
+lvgl:
+  pages:
+    - id: system_page
+      styles: page_root_style
+      scrollable: false
+      widgets:
+        - obj:
+            x: 28
+            y: 86
+            width: 300
+            height: 150
+            bg_color: ${color_surface}
+            border_width: 0
+            radius: 18
+            pad_all: 14
+            widgets:
+              - label:
+                  text: СОСТОЯНИЕ ДАТЧИКОВ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: system_issue_title
+                  x: 0
+                  y: 24
+                  text: |-
+                    HOME ASSISTANT
+                    ОТКЛЮЧЕН
+                  text_font: panel_font_20
+                  text_color: ${color_warning}
+              - label:
+                  id: system_issue_detail
+                  x: 0
+                  y: 74
+                  width: 272
+                  text: Нет актуальных данных
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+        - obj:
+            x: 344
+            y: 86
+            width: 318
+            height: 150
+            bg_color: ${color_surface}
+            border_width: 0
+            radius: 18
+            pad_all: 20
+            widgets:
+              - label:
+                  text: ЯРКОСТЬ ЭКРАНА
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: system_brightness_value
+                  x: 218
+                  y: 0
+                  width: 60
+                  text: 80 %
+                  text_align: RIGHT
+                  text_color: ${color_accent}
+              - slider:
+                  id: system_brightness_slider
+                  x: 0
+                  y: 58
+                  width: 278
+                  height: 34
+                  min_value: 10
+                  max_value: 100
+                  value: 80
+                  bg_color: ${color_border}
+                  indicator:
+                    bg_color: ${color_accent}
+                  knob:
+                    bg_color: ${color_text_primary}
+                  on_value:
+                    - light.turn_on:
+                        id: backlight
+                        brightness: !lambda |-
+                          return id(smoke_alarm_latched) ? 1.0f : x / 100.0f;
+                        transition_length: 0ms
+                    - lvgl.label.update:
+                        id: system_brightness_value
+                        text: !lambda return str_sprintf("%.0f %%", x);
+                  on_release:
+                    - lambda: |-
+                        if (!id(smoke_alarm_latched)) id(panel_active_brightness) = x / 100.0f;
+        - obj:
+            x: 678
+            y: 86
+            width: 318
+            height: 150
+            bg_color: ${color_surface}
+            border_width: 0
+            radius: 18
+            pad_all: 20
+            widgets:
+              - label:
+                  text: ГРОМКОСТЬ ТРЕВОГИ
+                  text_color: ${color_text_secondary}
+              - label:
+                  id: system_alarm_volume_value
+                  x: 218
+                  y: 0
+                  width: 60
+                  text: 70 %
+                  text_align: RIGHT
+                  text_color: ${color_accent}
+              - slider:
+                  id: system_alarm_volume_slider
+                  x: 0
+                  y: 50
+                  width: 190
+                  height: 34
+                  min_value: 10
+                  max_value: 100
+                  value: 70
+                  bg_color: ${color_border}
+                  indicator:
+                    bg_color: ${color_accent}
+                  knob:
+                    bg_color: ${color_text_primary}
+                  on_value:
+                    - lvgl.label.update:
+                        id: system_alarm_volume_value
+                        text: !lambda return str_sprintf("%.0f %%", x);
+                  on_release:
+                    - lambda: id(smoke_alarm_volume) = x / 100.0f;
+              - button:
+                  x: 204
+                  y: 48
+                  width: 74
+                  height: 40
+                  bg_color: ${color_accent_container}
+                  radius: 12
+                  shadow_width: 0
+                  widgets:
+                    - label:
+                        align: CENTER
+                        text: ТЕСТ
+                        text_font: panel_font_16
+                  on_click:
+                    - script.execute: play_test_chime
+        - obj:
+            x: 28
+            y: 260
+            width: 968
+            height: 214
+            styles: compact_card_style
+            widgets:
+              - label:
+                  text: ЗВУК И УВЕДОМЛЕНИЯ
+                  text_color: ${color_text_secondary}
+              - label:
+                  x: 0
+                  y: 42
+                  text: ЗВУК УПРАВЛЯЮЩИХ КНОПОК
+                  text_font: panel_font_24
+                  text_color: ${color_text_primary}
+              - switch:
+                  id: system_click_sound_switch
+                  x: 390
+                  y: 38
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      styles: switch_checked_style
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - if:
+                        condition:
+                          lambda: return lv_obj_has_state(id(system_click_sound_switch), LV_STATE_CHECKED);
+                        then:
+                          - lambda: id(click_sound_enabled) = true;
+                          - script.execute: play_click_chime
+                        else:
+                          - script.execute: play_click_chime
+                          - lambda: id(click_sound_enabled) = false;
+              - label:
+                  x: 0
+                  y: 100
+                  text: ОТКЛЮЧИТЬ ЗВУК ДЫМА
+                  text_font: panel_font_20
+                  text_color: ${color_error}
+              - label:
+                  id: system_smoke_mute_warning
+                  x: 0
+                  y: 132
+                  width: 390
+                  text: Визуальная тревога всегда активна
+                  text_font: panel_font_16
+                  text_color: ${color_text_secondary}
+              - switch:
+                  id: system_smoke_mute_switch
+                  x: 390
+                  y: 105
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      bg_color: ${color_error}
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - script.execute: play_click_chime
+                    - lambda: id(smoke_sound_muted) = lv_obj_has_state(id(system_smoke_mute_switch), LV_STATE_CHECKED);
+                    - script.execute: refresh_settings_ui
+                    - script.execute: refresh_smoke_alarm_lifecycle
+              - label:
+                  x: 506
+                  y: 4
+                  text: ЗАЩИТА РЕЗЕРВА АКБ
+                  text_font: panel_font_16
+                  text_color: ${color_text_primary}
+              - switch:
+                  id: system_reserve_protection_switch
+                  x: 856
+                  y: 0
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      styles: switch_checked_style
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - script.execute: toggle_boiler_reserve_protection
+              - label:
+                  x: 506
+                  y: 48
+                  text: TG + PUSH ЭНЕРГИИ
+                  text_font: panel_font_16
+                  text_color: ${color_text_primary}
+              - switch:
+                  id: system_notify_deye_switch
+                  x: 856
+                  y: 42
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      styles: switch_checked_style
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - script.execute: toggle_boiler_reserve_notifications
+              - label:
+                  x: 506
+                  y: 92
+                  text: БАТАРЕЙКИ ДАТЧИКОВ
+                  text_font: panel_font_16
+                  text_color: ${color_text_primary}
+              - switch:
+                  id: system_notify_batteries_switch
+                  x: 856
+                  y: 84
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      styles: switch_checked_style
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - script.execute: play_click_chime
+                    - lambda: id(notify_sensor_batteries) = lv_obj_has_state(id(system_notify_batteries_switch), LV_STATE_CHECKED);
+              - label:
+                  x: 506
+                  y: 136
+                  text: СБОИ HA / DEYE
+                  text_font: panel_font_16
+                  text_color: ${color_text_primary}
+              - switch:
+                  id: system_notify_failures_switch
+                  x: 856
+                  y: 126
+                  width: 76
+                  height: 38
+                  styles: switch_track_style
+                  indicator:
+                    styles: switch_indicator_style
+                    checked:
+                      styles: switch_checked_style
+                  knob:
+                    styles: switch_knob_style
+                  on_click:
+                    - script.execute: play_click_chime
+                    - lambda: id(notify_system_failures) = lv_obj_has_state(id(system_notify_failures_switch), LV_STATE_CHECKED);

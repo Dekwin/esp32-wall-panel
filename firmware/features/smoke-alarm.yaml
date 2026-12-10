@@ -1,0 +1,188 @@
+globals:
+  - id: smoke_1_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: smoke_1_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: smoke_2_level
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: smoke_2_availability
+    type: uint8_t
+    restore_value: false
+    initial_value: "0"
+  - id: smoke_alarm_latched
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+text_sensor:
+  - platform: homeassistant
+    id: smoke_detector_1_raw
+    entity_id: !secret ha_smoke_1_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool is_on = x == "on";
+          const bool is_off = x == "off";
+          const bool activated = !id(smoke_1_level) && is_on;
+          if (is_on || is_off) {
+            id(smoke_1_level) = is_on;
+            id(smoke_1_availability) = 1;
+          } else {
+            id(smoke_1_availability) = 2;
+          }
+          id(mark_ha_critical_seen).execute(${ha_bit_smoke_1});
+          id(refresh_issues).execute();
+          if (activated) {
+            if (!id(smoke_alarm_latched)) ESP_LOGW("panel.lifecycle", "Smoke alarm started");
+            id(smoke_alarm_latched) = true;
+            id(add_notification).execute(std::string("Дым: датчик 1"), true);
+            id(show_smoke_alert).execute();
+          }
+          id(refresh_smoke_alarm_lifecycle).execute();
+
+  - platform: homeassistant
+    id: smoke_detector_2_raw
+    entity_id: !secret ha_smoke_2_entity
+    internal: true
+    on_value:
+      - lambda: |-
+          if (!id(panel_api).is_connected_with_state_subscription()) return;
+          if (!id(ha_available) && !id(ha_syncing)) id(begin_ha_sync).execute();
+          const bool is_on = x == "on";
+          const bool is_off = x == "off";
+          const bool activated = !id(smoke_2_level) && is_on;
+          if (is_on || is_off) {
+            id(smoke_2_level) = is_on;
+            id(smoke_2_availability) = 1;
+          } else {
+            id(smoke_2_availability) = 2;
+          }
+          id(mark_ha_critical_seen).execute(${ha_bit_smoke_2});
+          id(refresh_issues).execute();
+          if (activated) {
+            if (!id(smoke_alarm_latched)) ESP_LOGW("panel.lifecycle", "Smoke alarm started");
+            id(smoke_alarm_latched) = true;
+            id(add_notification).execute(std::string("Дым: датчик 2"), true);
+            id(show_smoke_alert).execute();
+          }
+          id(refresh_smoke_alarm_lifecycle).execute();
+
+script:
+  - id: mark_smoke_unavailable
+    mode: restart
+    then:
+      - lambda: |-
+          const uint8_t unavailable = id(ha_syncing) ? 0 : 2;
+          id(smoke_1_availability) = unavailable;
+          id(smoke_2_availability) = unavailable;
+      - script.execute: refresh_smoke_alarm_lifecycle
+      - script.execute: refresh_issues
+
+  - id: refresh_smoke_alarm_lifecycle
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(smoke_1_availability) == 1 && !id(smoke_1_level) &&
+                     id(smoke_2_availability) == 1 && !id(smoke_2_level);
+          then:
+            - if:
+                condition:
+                  lambda: return id(smoke_alarm_latched);
+                then:
+                  - logger.log:
+                      level: INFO
+                      tag: panel.lifecycle
+                      format: Smoke alarm stopped; all monitored sources are clear
+                  - lambda: id(smoke_alarm_latched) = false;
+                  - lambda: id(smoke_sound_muted) = false;
+                  - script.execute: refresh_settings_ui
+                  - script.execute: refresh_issues
+                  - script.stop: play_alert_chime
+                  - rtttl.stop:
+                      id: panel_rtttl
+                  - output.turn_off: speaker_amp_enable
+                  - script.execute: restore_panel_active_brightness
+          else:
+            - if:
+                condition:
+                  lambda: return id(smoke_alarm_latched) && id(smoke_sound_muted);
+                then:
+                  - script.stop: play_alert_chime
+                  - rtttl.stop:
+                      id: panel_rtttl
+                  - output.turn_off: speaker_amp_enable
+                else:
+                  - if:
+                      condition:
+                        lambda: return id(smoke_alarm_latched);
+                      then:
+                        - script.execute: play_alert_chime
+
+  - id: show_smoke_alert
+    mode: restart
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: 100%
+          transition_length: 100ms
+      - lambda: lv_display_trigger_activity(nullptr);
+      - lambda: id(panel_idle_dimmed) = false;
+      - lvgl.widget.hide: help_overlay
+      - lvgl.widget.hide:
+          - notification_overlay
+          - notification_clear_confirm
+          - sensor_history_overlay
+      - lvgl.widget.show:
+          - top_status_bar
+          - bottom_navigation
+      - script.execute:
+          id: navigate_to_page
+          target: 5
+      - script.execute: refresh_issues
+      - script.execute: refresh_settings_ui
+      - script.execute: play_alert_chime
+
+  - id: play_alert_chime
+    mode: single
+    then:
+      - rtttl.stop:
+          id: panel_rtttl
+      - wait_until:
+          condition:
+            not:
+              rtttl.is_playing:
+                id: panel_rtttl
+      - while:
+          condition:
+            lambda: return id(smoke_alarm_latched) && !id(smoke_sound_muted);
+          then:
+            - lambda: lv_display_trigger_activity(nullptr);
+            - output.turn_on: speaker_amp_enable
+            - delay: 30ms
+            - if:
+                condition:
+                  lambda: return id(smoke_alarm_latched) && !id(smoke_sound_muted);
+                then:
+                  - lambda: id(panel_rtttl).set_gain(id(smoke_alarm_volume));
+                  - rtttl.play:
+                      id: panel_rtttl
+                      rtttl: "alert:d=8,o=6,b=180:c,c,p,c,c"
+                  - wait_until:
+                      condition:
+                        not:
+                          rtttl.is_playing:
+                            id: panel_rtttl
+                  - delay: 500ms
+                else:
+                  - output.turn_off: speaker_amp_enable
+      - output.turn_off: speaker_amp_enable

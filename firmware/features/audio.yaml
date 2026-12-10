@@ -1,0 +1,35 @@
+rtttl:
+  id: panel_rtttl
+  speaker: panel_speaker
+  gain: 50%
+  on_finished_playback:
+    - output.turn_off: speaker_amp_enable
+
+script:
+  - id: play_click_chime
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(click_sound_enabled) &&
+                  (!id(smoke_alarm_latched) || id(smoke_sound_muted));
+          then:
+            - rtttl.stop
+            - output.turn_on: speaker_amp_enable
+            - delay: 20ms
+            - lambda: id(panel_rtttl).set_gain(0.18f);
+            - rtttl.play: "click:d=32,o=6,b=240:c"
+
+  - id: play_test_chime
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return !id(smoke_alarm_latched) || id(smoke_sound_muted);
+          then:
+            - rtttl.stop
+            - output.turn_on: speaker_amp_enable
+            - delay: 30ms
+            - lambda: id(panel_rtttl).set_gain(id(smoke_alarm_volume));
+            - rtttl.play: "panel:d=16,o=5,b=120:c,e,g"
