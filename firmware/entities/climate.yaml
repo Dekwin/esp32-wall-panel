@@ -147,7 +147,7 @@ script:
           text_color: ${color_text_secondary}
           text: !lambda |-
             return !(id(climate_fresh_mask) & ${climate_bit_corridor_temperature})
-                ? std::string("Ожидание Home Assistant") : std::string("Коридор, 1 этаж");
+                ? std::string("Ожидание Home Assistant") : std::string("Коридор");
       - lvgl.label.update:
           id: climate_room_1_humidity
           text: !lambda |-

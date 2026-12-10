@@ -40,7 +40,7 @@ lvgl:
           file: ../components/motion-card.yaml
           vars:
             x: 292
-            title: КОРИДОР, 1 ЭТАЖ
+            title: КОРИДОР 1
             state_id: security_motion_1_state
             detail_id: security_motion_1_detail
             detail_y: 92
@@ -51,7 +51,7 @@ lvgl:
           file: ../components/motion-card.yaml
           vars:
             x: 532
-            title: КОРИДОР, 2 ЭТАЖ
+            title: КОРИДОР 2
             state_id: security_motion_2_state
             detail_id: security_motion_2_detail
             detail_y: 88

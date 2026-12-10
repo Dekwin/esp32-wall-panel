@@ -13,7 +13,7 @@ lvgl:
             styles: standard_card_style
             widgets:
               - label:
-                  text: КОРИДОР, 1 ЭТАЖ
+                  text: КОРИДОР
                   text_color: ${color_text_secondary}
               - label:
                   id: climate_room_1_temperature
@@ -71,7 +71,7 @@ lvgl:
             styles: standard_card_style
             widgets:
               - label:
-                  text: СПАЛЬНЯ, 2 ЭТАЖ
+                  text: СПАЛЬНЯ
                   text_color: ${color_text_secondary}
               - label:
                   id: climate_room_2_temperature

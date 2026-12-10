@@ -62,7 +62,7 @@ lvgl:
             x: 28
             y: 294
             width: 600
-            title: БОЙЛЕР В ТУАЛЕТЕ
+            title: БОЙЛЕР
             power_id: devices_boiler_power
             power_width: 320
             button_id: devices_boiler_relay_button
