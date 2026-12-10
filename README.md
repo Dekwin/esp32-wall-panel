@@ -48,6 +48,7 @@ firmware/
   custom_components/        компонент event_history для истории датчиков
   assets/fonts/             шрифты Roboto и Material Icons (Apache 2.0)
 scripts/wall-panel.sh       сборка и прошивка в Docker
+case/                       STL-модели корпуса и ножек
 ```
 
 ## Подготовка
@@ -122,3 +123,14 @@ Wi-Fi нужно указать до первой прошивки.
   в самом инверторе.
 - Дымовые датчики должны иметь собственную сирену: панель зависит от Wi-Fi и
   Home Assistant.
+
+## Корпус
+
+STL-модели корпуса и ножек лежат в [`case/`](case/), там же описано, как они
+печатаются и крепятся.
+
+## Лицензия
+
+Код распространяется по лицензии [MIT](LICENSE). Шрифты в
+`firmware/assets/fonts/` распространяются по Apache License 2.0, см.
+[NOTICE.md](firmware/assets/fonts/NOTICE.md).
