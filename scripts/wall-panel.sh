@@ -36,6 +36,20 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || fail "required command not found: $1"
 }
 
+require_secrets() {
+  local secrets="${PANEL_DIR}/secrets.yaml"
+  [[ -f "${secrets}" ]] && return
+  cat >&2 <<EOF
+Error: ${secrets} not found.
+
+Create it from the template and fill in your values:
+  cp firmware/secrets.example.yaml firmware/secrets.yaml
+Generate the API encryption key with:
+  openssl rand -base64 32
+EOF
+  exit 1
+}
+
 cleanup() {
   docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
 }
@@ -179,6 +193,7 @@ main() {
   fi
 
   require_command docker
+  require_secrets
   trap cleanup EXIT
   create_builder
   validate_config
